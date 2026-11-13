@@ -1,0 +1,21 @@
+{
+  "name": "projecthive",
+  "version": "1.0.0",
+  "description": "ProjectHive — Complete Full-Stack Student Team Collaboration & Incubation Platform",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "node server.js",
+    "start:frontend": "npm --prefix frontend run start",
+    "start:server": "node server.js",
+    "server": "node server.js",
+    "postinstall": "npm --prefix server install"
+  },
+  "dependencies": {
+    "next": "16.3.3",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  }
+}

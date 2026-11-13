@@ -1,0 +1,332 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --radius: var(--radius);
+}
+
+/* ─── Light Mode Theme Tokens ────────────────────────────────────────── */
+:root {
+  --background: 240 10% 98.5%;
+  --foreground: 240 10% 3.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 3.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 3.9%;
+  --primary: 263.4 85% 60%;
+  --primary-foreground: 210 20% 98%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 90%;
+  --ring: 263.4 85% 60%;
+  --radius: 0.85rem;
+}
+
+/* ─── Modernized Obsidian/Zinc Dark Mode Palette ─────────────────────── */
+.dark {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --card: 240 10% 5.5%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 10% 5.5%;
+  --popover-foreground: 0 0% 98%;
+  --primary: 263.4 85% 62%;
+  --primary-foreground: 210 20% 98%;
+  --secondary: 240 5.9% 10%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 5.9% 10%;
+  --muted-foreground: 240 5% 64.9%;
+  --accent: 240 5.9% 12%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 6% 14%;
+  --input: 240 6% 14%;
+  --ring: 263.4 85% 62%;
+}
+
+/* -------------------------------------------------------------------------- */
+/* ACCESSIBILITY & FOCUS STATES                                               */
+/* -------------------------------------------------------------------------- */
+@layer base {
+  a:focus-visible, 
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+* {
+  border-color: hsl(var(--border));
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+html, body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-feature-settings: "rlig" 1, "calt" 1, "cv02" 1, "cv03" 1, "cv04" 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  touch-action: pan-y;
+  overscroll-behavior-y: auto;
+  overflow-x: hidden;
+  max-width: 100vw;
+  min-height: 100dvh;
+}
+
+/* ─── Standardized Glassmorphism & Depth Surfaces ─────────────────────── */
+.surface-glass {
+  background-color: hsl(var(--card) / 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid hsl(var(--border) / 0.8);
+}
+.dark .surface-glass {
+  background-color: hsl(var(--card) / 0.72);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.surface-overlay {
+  background-color: hsl(var(--background) / 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid hsl(var(--border) / 0.8);
+}
+.dark .surface-overlay {
+  background-color: hsl(var(--background) / 0.82);
+  border-bottom-color: hsl(var(--border) / 0.45);
+}
+
+.surface-floating {
+  background-color: hsl(var(--card) / 0.98);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid hsl(var(--border) / 0.85);
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.12), 0 0 0 1px hsl(var(--border) / 0.4);
+}
+.dark .surface-floating {
+  background-color: rgba(14, 16, 22, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+}
+
+/* Backward compatibility alias */
+.glass {
+  background: hsl(var(--card) / 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid hsl(var(--border) / 0.8);
+}
+.dark .glass {
+  background: hsl(var(--card) / 0.72);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* ─── Elevation Shadows & Ambient Glow Tokens ────────────────────────── */
+.shadow-subtle {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+}
+.dark .shadow-subtle {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.4);
+}
+
+.shadow-elevated {
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+}
+.dark .shadow-elevated {
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+}
+
+.glow-primary {
+  box-shadow: 0 0 22px -2px hsl(var(--primary) / 0.45);
+}
+.glow-primary-subtle {
+  box-shadow: 0 0 14px -2px hsl(var(--primary) / 0.25);
+}
+.ambient-badge-glow {
+  box-shadow: 0 0 10px 1px hsl(var(--primary) / 0.45);
+}
+
+/* ─── Motion & Tactile Micro-Interactions ────────────────────────────── */
+.tap-press {
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), opacity 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+.tap-press:active {
+  transform: scale(0.97);
+}
+
+@keyframes bounceSubtle {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+.animate-bounce-subtle {
+  animation: bounceSubtle 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.card-hover {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  border-color: hsl(var(--primary) / 0.45);
+  box-shadow: 0 12px 28px -8px hsl(var(--primary) / 0.12);
+}
+.dark .card-hover:hover {
+  border-color: hsl(var(--primary) / 0.55);
+  box-shadow: 0 14px 32px -8px hsl(var(--primary) / 0.25);
+}
+
+/* ─── Unified Skeleton Wave Shimmer ──────────────────────────────────── */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 0%,
+    hsl(var(--card)) 50%,
+    hsl(var(--muted)) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* ─── Typography & Contrast Utilities ────────────────────────────────── */
+.micro-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, hsl(var(--primary)) 0%, #a855f7 50%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ─── Mobile Ergonomics & Accessibility Standards ────────────────────── */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.touch-momentum {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+@media screen and (max-width: 768px) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+}
+
+/* ─── Scrollbars & Page Transitions ──────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background-color: hsl(var(--border)); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background-color: hsl(var(--muted-foreground)); }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.page-enter { animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+/* -------------------------------------------------------------------------- */
+/* CINEMATIC LANDING PAGE FOUNDATION                                          */
+/* -------------------------------------------------------------------------- */
+.bg-noise {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.03;
+}
+.dark .bg-noise {
+  opacity: 0.04;
+}
+
+/* ─── Scrollbar Suppression Utility ──────────────────────────────────── */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.cinematic-bg {
+  background: radial-gradient(circle at 50% 0%, hsl(var(--background)), hsl(var(--muted)) 100%);
+}
+.dark .cinematic-bg {
+  background: radial-gradient(circle at 50% 0%, hsl(var(--background)), #050505 100%);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.animate-spin-slow {
+  animation: spin-slow linear infinite;
+}
+.animate-reverse {
+  animation-direction: reverse;
+}
+@keyframes scroll-down {
+  0% { transform: translateY(-100%); opacity: 0; }
+  50% { opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+.animate-scroll-down {
+  animation: scroll-down 2s infinite ease-in-out;
+}
+

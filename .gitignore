@@ -1,0 +1,83 @@
+# ─── Node & Package Managers ────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── Next.js / Build Outputs ────────────────────────────────────────
+.next/
+out/
+dist/
+build/
+# ─── Legacy MPA Frontend & Root Artifacts (Replaced by frontend/) ─────
+public/
+build-vercel.js
+SUMMARY.txt
+/next-env.d.ts
+/components.json
+/components/
+/lib/
+
+# ─── Dev Scratch, Temp Scripts & AI Agent Brain ───────────────────────
+scratch/
+temp_scripts/
+brain/
+
+# ─── Environment Variables (NEVER commit secrets) ────────────────────
+.env
+.env.*
+*.env
+server/.env
+server/.env.*
+frontend/.env
+frontend/.env.*
+!.env.example
+!server/.env.example
+!frontend/.env.example
+!server/.env.production.example
+!frontend/.env.production.example
+
+# ─── Vercel / Deployment ─────────────────────────────────────────────
+.vercel/
+
+# ─── v0 Sandbox Internal Files ───────────────────────────────────────
+__v0_runtime_loader.js
+__v0_devtools.tsx
+__v0_jsx-dev-runtime.ts
+.snowflake/
+.v0-trash/
+
+# ─── OS & Editor Artifacts ───────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.vscode/
+.idea/
+
+# ─── TypeScript ──────────────────────────────────────────────────────
+*.tsbuildinfo
+
+# ─── Logs ────────────────────────────────────────────────────────────
+logs/
+*.log
+
+# ─── Coverage ────────────────────────────────────────────────────────
+coverage/
+.nyc_output/
+
+# ─── Misc ────────────────────────────────────────────────────────────
+*.pem
+*.key
+*.cert
+stitch.ps1
+stitch_login.json
+.kombai/
+
+# Sensitive Docs (contains credentials)
+STACK.md
+.hermes/
