@@ -34,9 +34,17 @@
   `auth.shared.js` behind `auth.controller.js`; AI provider cascade and
   capability prompts live in `ai.providers.js` and `ai.capabilities.js` behind
   `ai.controller.js`.
-- Other large modules remain, including team detail, settings, API client,
-  landing hero, and other backend controllers. Refactor them by feature with
-  behavior validation rather than rewriting the application wholesale.
+- Messaging, social graph, and squad handlers are split across domain modules
+  (`messages.conversations.controller.js`, `messages.direct.controller.js`,
+  `messages.shared.js`; `friends.graph.controller.js`,
+  `friends.requests.controller.js`, `friends.social.controller.js`;
+  `teams.crud.controller.js`, `teams.membership.controller.js`, `teams.shared.js`)
+  behind compatibility facades (`messages.controller.js`,
+  `friends.controller.js`, `teams.controller.js`).
+- Large frontend modules remain, including team detail, settings, API client,
+  landing hero, people, register, feed, and shared types. Refactor them by
+  feature with behavior validation rather than rewriting the application
+  wholesale.
 
 ## 2. Architecture Decisions
 
