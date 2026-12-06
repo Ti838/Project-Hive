@@ -171,8 +171,13 @@ export async function request<T = unknown>(
         });
       } catch {
         clearTokens();
-        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-          window.location.href = '/login';
+        if (typeof window !== 'undefined') {
+          const path = window.location.pathname;
+          if (path.startsWith('/admin') && !path.startsWith('/admin/login')) {
+            window.location.href = '/admin/login';
+          } else if (!path.startsWith('/login') && !path.startsWith('/admin/login')) {
+            window.location.href = '/login';
+          }
         }
         return { ok: false, status: 401, error: 'Session expired' } as ApiResult<T>;
       }
