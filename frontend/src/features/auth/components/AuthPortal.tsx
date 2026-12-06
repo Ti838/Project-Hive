@@ -298,8 +298,8 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
   };
 
   return (
-    <div className="min-h-dvh w-full bg-background text-foreground flex flex-col justify-between selection:bg-primary/20">
-      <header className="w-full px-4 sm:px-8 py-2.5 border-b border-border bg-card/80 backdrop-blur-md flex items-center justify-between shrink-0">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden w-full bg-background text-foreground flex flex-col justify-between selection:bg-primary/20">
+      <header className="w-full px-4 sm:px-8 py-2 border-b border-border bg-card/80 backdrop-blur-md flex items-center justify-between shrink-0">
         <Link
           href="/"
           className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted px-3 py-1 rounded-xl transition-all group"
@@ -311,7 +311,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
         <BrandLogo variant="full" size="sm" linkTo="/" />
       </header>
 
-      <main className="flex-1 flex w-full max-w-6xl mx-auto items-center justify-center px-4 sm:px-6 py-2.5">
+      <main className="flex-1 min-h-0 flex w-full max-w-6xl mx-auto items-center justify-center px-4 sm:px-6 py-2">
         {verificationPending && mode === 'signup' ? (
           <RegisterVerificationPending
             registeredEmail={registeredEmail}
@@ -322,7 +322,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
             onResend={() => handleResend(registeredEmail)}
           />
         ) : (
-          <div className="w-full grid lg:grid-cols-12 gap-6 lg:gap-8 items-stretch bg-card border border-border rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-2xl lg:h-[min(528px,calc(100dvh-6rem))] lg:min-h-[490px] overflow-hidden">
+          <div className="w-full grid lg:grid-cols-12 gap-5 lg:gap-7 items-stretch bg-card border border-border rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-2xl lg:h-full lg:max-h-[540px] overflow-hidden">
             {/* Left Brand Panel (Desktop) — slides smoothly in place without height jump or clipping */}
             <div className="hidden lg:block lg:col-span-5 h-full overflow-hidden">
               <AnimatePresence mode="wait" custom={direction} initial={false}>
@@ -334,32 +334,28 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    className="h-full flex flex-col justify-between p-5 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border border-primary/20 relative overflow-hidden"
+                    className="h-full flex flex-col justify-between p-4 xl:p-5 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border border-primary/20 relative overflow-hidden"
                   >
                     <div>
-                      <div className="flex items-center justify-between mb-3.5">
+                      <div className="flex items-center justify-between mb-2.5">
                         <BrandLogo variant="mark" size="md" />
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 dark:text-emerald-400 text-[11px] font-semibold flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          Live Incubation Mesh
-                        </span>
                       </div>
 
-                      <h2 className="text-xl xl:text-2xl font-extrabold text-foreground tracking-tight leading-snug">
+                      <h2 className="text-lg xl:text-2xl font-extrabold text-foreground tracking-tight leading-snug">
                         Welcome back to your workspace.
                       </h2>
-                      <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                         Collaborate with your squad, join LiveKit 4K video rooms, and scaffold your capstone with HiveMind AI.
                       </p>
 
-                      <div className="space-y-1.5 mt-4">
+                      <div className="space-y-1.5 mt-3">
                         {[
                           { icon: Users, title: 'Smart Squad Matchmaking', desc: 'Find teammates across verified universities' },
                           { icon: Video, title: 'LiveKit SFU 4K Calls', desc: 'Low-latency screen sharing and audio' },
                           { icon: Sparkles, title: 'HiveMind AI Copilot', desc: 'Groq & Gemini Flash sprint assistance' },
                           { icon: ShieldCheck, title: 'Zero-Trust Security', desc: 'PostgreSQL Row-Level Security isolation' },
                         ].map((item, idx) => (
-                          <div key={idx} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-muted/40 border border-border/80">
+                          <div key={idx} className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-muted/40 border border-border/80">
                             <div className="p-1.5 rounded-lg bg-primary/15 text-primary shrink-0">
                               <item.icon className="w-3.5 h-3.5" />
                             </div>
@@ -372,7 +368,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
+                    <div className="pt-2 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
                       <span>Verified student network</span>
                       <span className="text-primary font-semibold">{BRAND_CONFIG.name}</span>
                     </div>
@@ -400,7 +396,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
             {/* Right Form Container — wider width & constant viewport-fit height */}
             <div className="lg:col-span-7 flex flex-col min-h-0 h-full px-1 sm:px-4 max-w-xl mx-auto w-full">
               {/* Top Sliding Mode Pill Switcher */}
-              <div className="flex items-center justify-between gap-3 mb-2.5 shrink-0">
+              <div className="flex items-center justify-between gap-3 mb-2 shrink-0">
                 <div
                   role="tablist"
                   aria-label="Authentication mode"
@@ -415,7 +411,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         role="tab"
                         aria-selected={active}
                         onClick={() => switchMode(tab)}
-                        className={`relative z-10 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                        className={`relative z-10 py-1 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                           active ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -447,10 +443,10 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                       initial="enter"
                       animate="center"
                       exit="exit"
-                      className="w-full py-1"
+                      className="w-full"
                     >
-                      <div className="mb-3">
-                        <h1 className="text-2xl font-extrabold text-foreground tracking-tight">Student Sign In</h1>
+                      <div className="mb-2.5">
+                        <h1 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight">Student Sign In</h1>
                         <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                           Enter your university or personal email to access your squads and projects.
                         </p>
@@ -460,7 +456,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         type="button"
                         onClick={handleGoogleAuth}
                         disabled={isGoogleLoading}
-                        className="w-full h-9.5 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-3 cursor-pointer disabled:opacity-60"
+                        className="w-full h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-2.5 cursor-pointer disabled:opacity-60"
                       >
                         {isGoogleLoading ? (
                           <span className="w-4 h-4 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
@@ -470,7 +466,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         <span>Continue with Google Workspace</span>
                       </button>
 
-                      <div className="relative flex items-center justify-center mb-3">
+                      <div className="relative flex items-center justify-center mb-2.5">
                         <div className="w-full border-t border-border" />
                         <span className="absolute px-3 bg-card text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                           or sign in with email
@@ -501,7 +497,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         </div>
                       )}
 
-                      <form onSubmit={loginForm.handleSubmit(onSignInSubmit)} className="space-y-3.5">
+                      <form onSubmit={loginForm.handleSubmit(onSignInSubmit)} className="space-y-3">
                         <div>
                           <div className="flex items-center justify-between mb-1">
                             <label className="text-xs font-semibold text-foreground">Email Address</label>
@@ -518,13 +514,13 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                               type="email"
                               placeholder="student@university.ac.bd"
                               {...loginForm.register('email')}
-                              className={`w-full h-10 pl-10 pr-4 bg-muted/40 border ${
+                              className={`w-full h-9 pl-10 pr-4 bg-muted/40 border ${
                                 loginForm.formState.errors.email ? 'border-destructive' : 'border-input focus:border-primary'
-                              } rounded-xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-sans`}
+                              } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-sans`}
                             />
                           </div>
                           {loginForm.formState.errors.email && (
-                            <p className="mt-1 text-xs text-destructive">{loginForm.formState.errors.email.message}</p>
+                            <p className="mt-0.5 text-xs text-destructive">{loginForm.formState.errors.email.message}</p>
                           )}
                         </div>
 
@@ -544,9 +540,9 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                               type={showSignInPass ? 'text' : 'password'}
                               placeholder="••••••••••••"
                               {...loginForm.register('password')}
-                              className={`w-full h-10 pl-10 pr-10 bg-muted/40 border ${
+                              className={`w-full h-9 pl-10 pr-10 bg-muted/40 border ${
                                 loginForm.formState.errors.password ? 'border-destructive' : 'border-input focus:border-primary'
-                              } rounded-xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-sans`}
+                              } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-sans`}
                             />
                             <button
                               type="button"
@@ -558,14 +554,14 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                             </button>
                           </div>
                           {loginForm.formState.errors.password && (
-                            <p className="mt-1 text-xs text-destructive">{loginForm.formState.errors.password.message}</p>
+                            <p className="mt-0.5 text-xs text-destructive">{loginForm.formState.errors.password.message}</p>
                           )}
                         </div>
 
                         <button
                           type="submit"
                           disabled={loginForm.formState.isSubmitting}
-                          className="w-full h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 shadow-lg shadow-primary/20 cursor-pointer glow-primary"
+                          className="w-full h-9.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 shadow-lg shadow-primary/20 cursor-pointer glow-primary"
                         >
                           {loginForm.formState.isSubmitting ? (
                             <>
@@ -580,19 +576,6 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                           )}
                         </button>
                       </form>
-
-                      <div className="mt-4 text-center">
-                        <p className="text-xs text-muted-foreground">
-                          Don&apos;t have an account?{' '}
-                          <button
-                            type="button"
-                            onClick={() => switchMode('signup')}
-                            className="font-semibold text-primary hover:underline underline-offset-4 cursor-pointer"
-                          >
-                            Create Account
-                          </button>
-                        </p>
-                      </div>
                     </motion.div>
                   ) : (
                     <motion.div
@@ -602,10 +585,10 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                       initial="enter"
                       animate="center"
                       exit="exit"
-                      className="w-full py-1"
+                      className="w-full"
                     >
-                      <div className="mb-2.5">
-                        <h1 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight">Create Your Account</h1>
+                      <div className="mb-2">
+                        <h1 className="text-xl font-extrabold text-foreground tracking-tight">Create Your Account</h1>
                         <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                           Join {BRAND_CONFIG.name} to find your squad, build your capstone, and ship your future.
                         </p>
@@ -615,7 +598,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         type="button"
                         onClick={handleGoogleAuth}
                         disabled={isGoogleLoading}
-                        className="w-full h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-2.5 cursor-pointer disabled:opacity-60"
+                        className="w-full h-8.5 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-2 cursor-pointer disabled:opacity-60"
                       >
                         {isGoogleLoading ? (
                           <span className="w-4 h-4 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
@@ -625,7 +608,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         <span>Sign up with Google Workspace</span>
                       </button>
 
-                      <div className="relative flex items-center justify-center mb-2.5">
+                      <div className="relative flex items-center justify-center mb-2">
                         <div className="w-full border-t border-border" />
                         <span className="absolute px-3 bg-card text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                           or register with email
@@ -633,13 +616,13 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                       </div>
 
                       {serverError && (
-                        <div className="mb-2.5 p-2.5 rounded-xl bg-destructive/10 border border-destructive/30 flex items-start gap-2 text-xs text-destructive">
+                        <div className="mb-2 p-2 rounded-xl bg-destructive/10 border border-destructive/30 flex items-start gap-2 text-xs text-destructive">
                           <AlertCircle className="w-4 h-4 shrink-0 text-destructive mt-0.5" />
                           <span className="leading-relaxed">{serverError}</span>
                         </div>
                       )}
 
-                      <form onSubmit={registerForm.handleSubmit(onSignUpSubmit)} className="space-y-2.5">
+                      <form onSubmit={registerForm.handleSubmit(onSignUpSubmit)} className="space-y-2">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
                             <label className="block text-[11px] font-semibold text-foreground mb-1">First Name</label>
@@ -649,7 +632,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                                 type="text"
                                 placeholder="Rahim"
                                 {...registerForm.register('first_name')}
-                                className={`w-full h-9 pl-9 pr-3 bg-muted/40 border ${
+                                className={`w-full h-8.5 pl-9 pr-3 bg-muted/40 border ${
                                   registerForm.formState.errors.first_name ? 'border-destructive' : 'border-input focus:border-primary'
                                 } rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                               />
@@ -665,7 +648,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                               type="text"
                               placeholder="Chowdhury"
                               {...registerForm.register('last_name')}
-                              className={`w-full h-9 px-3 bg-muted/40 border ${
+                              className={`w-full h-8.5 px-3 bg-muted/40 border ${
                                 registerForm.formState.errors.last_name ? 'border-destructive' : 'border-input focus:border-primary'
                               } rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                             />
@@ -698,7 +681,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                                 type="email"
                                 placeholder="student@university.ac.bd"
                                 {...registerForm.register('email')}
-                                className={`w-full h-9 pl-9 pr-3 bg-muted/40 border ${
+                                className={`w-full h-8.5 pl-9 pr-3 bg-muted/40 border ${
                                   registerForm.formState.errors.email ? 'border-destructive' : 'border-input focus:border-primary'
                                 } rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                               />
@@ -718,7 +701,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                                 type={showSignUpPass ? 'text' : 'password'}
                                 placeholder="••••••••••••"
                                 {...registerForm.register('password')}
-                                className={`w-full h-9 pl-9 pr-8 bg-muted/40 border ${
+                                className={`w-full h-8.5 pl-9 pr-8 bg-muted/40 border ${
                                   registerForm.formState.errors.password ? 'border-destructive' : 'border-input focus:border-primary'
                                 } rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                               />
@@ -741,7 +724,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                                 type={showConfirmPass ? 'text' : 'password'}
                                 placeholder="••••••••••••"
                                 {...registerForm.register('confirm_password')}
-                                className={`w-full h-9 pl-9 pr-8 bg-muted/40 border ${
+                                className={`w-full h-8.5 pl-9 pr-8 bg-muted/40 border ${
                                   registerForm.formState.errors.confirm_password ? 'border-destructive' : 'border-input focus:border-primary'
                                 } rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                               />
@@ -798,7 +781,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                           </div>
                         )}
 
-                        <div className="pt-0.5">
+                        <div>
                           <label className="flex items-start gap-2 cursor-pointer">
                             <input
                               type="checkbox"
@@ -833,7 +816,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         <button
                           type="submit"
                           disabled={registerForm.formState.isSubmitting}
-                          className="w-full h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 shadow-lg shadow-primary/20 cursor-pointer glow-primary"
+                          className="w-full h-9.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 shadow-lg shadow-primary/20 cursor-pointer glow-primary"
                         >
                           {registerForm.formState.isSubmitting ? (
                             <>
@@ -848,19 +831,6 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                           )}
                         </button>
                       </form>
-
-                      <div className="mt-3 text-center">
-                        <p className="text-xs text-muted-foreground">
-                          Already have an account?{' '}
-                          <button
-                            type="button"
-                            onClick={() => switchMode('signin')}
-                            className="font-semibold text-primary hover:underline underline-offset-4 cursor-pointer"
-                          >
-                            Sign In
-                          </button>
-                        </p>
-                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -874,7 +844,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
         <LegalModal isOpen={true} type={legalModal} onClose={() => setLegalModal(null)} />
       )}
 
-      <footer className="w-full py-2.5 text-center text-xs text-muted-foreground border-t border-border flex items-center justify-center gap-2 shrink-0">
+      <footer className="w-full py-2 text-center text-xs text-muted-foreground border-t border-border flex items-center justify-center gap-2 shrink-0">
         <a
           href={BRAND_CONFIG.organization.url}
           target="_blank"
