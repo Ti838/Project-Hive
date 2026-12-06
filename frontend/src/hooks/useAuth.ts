@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 
 /** Redirect to /login if not authenticated. Returns current user. */
 export function useAuth(redirectTo = '/login') {
-  const { user, isAuthenticated, isLoading, login, logout } = useAuthStore();
+  const { user, isAuthenticated, isLoading, logout } = useAuthStore();
   const router = useRouter();
 
   useEffect(() => {
@@ -17,14 +17,32 @@ export function useAuth(redirectTo = '/login') {
       router.replace(redirectTo);
       return;
     }
-    // Re-validate user from backend on mount to catch bans / changes
-    api.users.me().then((res) => {
-      if (!res.ok || res.error) {
+
+    let isActive = true;
+
+    const validateUser = async () => {
+      try {
+        const res = await api.users.me();
+        if (!isActive) return;
+
+        if (!res.ok || res.error) {
+          logout();
+          router.replace(redirectTo);
+        }
+      } catch (error) {
+        if (!isActive) return;
+        console.error('Failed to re-validate authenticated user.', error);
         logout();
-        router.replace('/login');
+        router.replace(redirectTo);
       }
-    });
-  }, [isAuthenticated, isLoading]);
+    };
+
+    void validateUser();
+
+    return () => {
+      isActive = false;
+    };
+  }, [isAuthenticated, isLoading, logout, redirectTo, router]);
 
   return { user, isAuthenticated, isLoading };
 }
@@ -38,7 +56,7 @@ export function useGuestOnly(redirectTo = '/dashboard') {
     if (!isLoading && isAuthenticated) {
       router.replace(redirectTo);
     }
-  }, [isAuthenticated, isLoading]);
+  }, [isAuthenticated, isLoading, redirectTo, router]);
 
   return { isLoading };
 }
