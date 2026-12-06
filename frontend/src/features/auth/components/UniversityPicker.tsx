@@ -35,12 +35,12 @@ export function UniversityPicker({ value, error, onSelect }: UniversityPickerPro
 
   return (
     <div ref={dropdownRef} className="relative">
-      <label className="block text-xs font-semibold text-foreground mb-1">University / Institution</label>
+      <label className="block text-[11px] font-semibold text-foreground mb-1">University / Institution</label>
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full h-10 px-3 bg-muted/40 border ${
+        className={`w-full h-9 px-3 bg-muted/40 border ${
           error ? 'border-destructive' : 'border-input hover:border-border'
-        } rounded-xl flex items-center justify-between text-xs sm:text-sm text-foreground cursor-pointer transition-all`}
+        } rounded-xl flex items-center justify-between text-xs text-foreground cursor-pointer transition-all`}
       >
         <div className="flex items-center gap-2 truncate">
           <School className="w-4 h-4 text-muted-foreground shrink-0" />
