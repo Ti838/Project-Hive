@@ -1,27 +1,25 @@
 'use client';
-// ─── Team Workspace Component (/teams/[id]) ─────────────────────────────────
-// Discord/GitHub/LinkedIn Grade Collaborative Workspace
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Users, Video, ArrowLeft, MessageSquare, Settings, ShieldCheck, UserMinus,
-  CheckCircle2, Clock, Send, Image as ImageIcon, Trash2, Globe, Lock,
-  Plus, Check, X, AlertTriangle, Sparkles, RefreshCw, Smile, Crown,
-  ExternalLink, ChevronRight, UserCheck, ShieldAlert,
-  GraduationCap, BookOpen
+  Users, Video, ArrowLeft, MessageSquare, Settings, ShieldCheck,
+  AlertTriangle, GraduationCap, BookOpen,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
 import { useCallStore } from '@/lib/callStore';
 import { useSocket } from '@/hooks/useSocket';
-import { displayName, timeAgo, getInitials, getAvatarColor, cn, sanitizeAndDecodeText, parseDescription } from '@/lib/utils';
+import { getInitials, getAvatarColor, cn } from '@/lib/utils';
 import { TeamClassworkView } from '@/components/teams/TeamClassworkView';
 import { TeamDocsView } from '@/components/teams/TeamDocsView';
 import { TeamChatTab } from '@/components/teams/TeamChatTab';
-import type { Team, TeamMember, Message } from '@/types';
+import { TeamOverviewTab } from '@/features/teams/components/TeamOverviewTab';
+import { TeamSettingsTab } from '@/features/teams/components/TeamSettingsTab';
+import { TeamJoinRequestsDrawer } from '@/features/teams/components/TeamJoinRequestsDrawer';
+import { TransferLeadershipModal } from '@/features/teams/components/TransferLeadershipModal';
+import type { Message } from '@/types';
 
 type WorkspaceTab = 'overview' | 'classwork' | 'chat' | 'docs' | 'settings';
 
@@ -38,16 +36,13 @@ export default function TeamWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
 
-  // Join Requests Drawer State
   const [showRequestsDrawer, setShowRequestsDrawer] = useState(false);
   const [joinRequests, setJoinRequests] = useState<any[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
 
-  // Transfer Leadership Modal State
-  const [transferTarget, setTransferTarget] = useState<any | null>(null);
+  const [transferTarget, setTransferTarget] = useState<{ id: string; name: string } | null>(null);
   const [transferring, setTransferring] = useState(false);
 
-  // Group Chat State
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [imageAttachment, setImageAttachment] = useState<string | null>(null);
@@ -56,7 +51,6 @@ export default function TeamWorkspacePage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Settings State
   const [editDescription, setEditDescription] = useState('');
   const [isOpenHiring, setIsOpenHiring] = useState(true);
   const [tagInput, setTagInput] = useState('');
@@ -66,7 +60,6 @@ export default function TeamWorkspacePage() {
   const isLeader = team?.leader_id === user?.id || team?.leader?.id === user?.id;
   const isMember = isLeader || team?.team_members?.some((m: any) => m.user_id === user?.id || m.user?.id === user?.id);
 
-  // Socket
   const socket = useSocket({
     onMessage: (msg: any) => {
       if (msg.roomId === teamId || msg.roomId === `team:${teamId}` || msg.room_id === teamId) {
@@ -83,7 +76,6 @@ export default function TeamWorkspacePage() {
     },
   });
 
-  // ── Load Team Details ───────────────────────────────────────────────────────
   const loadTeam = useCallback(async () => {
     if (!teamId) return;
     try {
@@ -101,7 +93,6 @@ export default function TeamWorkspacePage() {
     }
   }, [teamId]);
 
-  // ── Load Requests for Leader ────────────────────────────────────────────────
   const loadRequests = useCallback(async () => {
     if (!teamId || !isLeader) return;
     setLoadingRequests(true);
@@ -124,7 +115,6 @@ export default function TeamWorkspacePage() {
     if (isLeader) loadRequests();
   }, [isLeader, loadRequests]);
 
-  // ── Join Socket.IO Room for Group Chat ──────────────────────────────────────
   useEffect(() => {
     if (!socket.socket || !teamId || !isMember) return;
 
@@ -136,14 +126,12 @@ export default function TeamWorkspacePage() {
     };
   }, [socket.socket, teamId, isMember]);
 
-  // Auto-scroll chat
   useEffect(() => {
     if (activeTab === 'chat') {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, activeTab]);
 
-  // ── Handlers ────────────────────────────────────────────────────────────────
   const handleStartCall = () => {
     if (!team) return;
     triggerLiveKitCall({
@@ -168,14 +156,12 @@ export default function TeamWorkspacePage() {
       content = JSON.stringify({ type: 'image', url: imageAttachment, caption: content });
     }
 
-    const payload = {
+    socket.socket?.emit('message:send', {
       teamId,
       roomId: teamId,
       content,
       type,
-    };
-
-    socket.socket?.emit('message:send', payload);
+    });
 
     setInputMessage('');
     setImageAttachment(null);
@@ -183,7 +169,6 @@ export default function TeamWorkspacePage() {
     setSendingMessage(false);
   };
 
-  // Clipboard Paste Support (Ctrl+V screenshot/image)
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -210,7 +195,7 @@ export default function TeamWorkspacePage() {
   const handleRespondRequest = async (requestId: string, action: 'accept' | 'reject') => {
     await api.teams.respondToRequest(teamId, requestId, action);
     setJoinRequests((prev) => prev.filter((r) => r.id !== requestId));
-    loadTeam(); // refresh member roster
+    loadTeam();
   };
 
   const handleKickMember = async (memberId: string) => {
@@ -223,7 +208,7 @@ export default function TeamWorkspacePage() {
     if (!transferTarget) return;
     setTransferring(true);
     try {
-      const res = await api.teams.transferLeadership(teamId, transferTarget.id || transferTarget.user_id);
+      const res = await api.teams.transferLeadership(teamId, transferTarget.id);
       if (res && res.ok) {
         setTransferTarget(null);
         loadTeam();
@@ -304,7 +289,6 @@ export default function TeamWorkspacePage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-      {/* ── Top Navigation Bar ─────────────────────────────────────────── */}
       <div className="border-b border-border bg-card/60 backdrop-blur-md px-4 sm:px-8 py-3 sticky top-0 z-30">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -347,13 +331,11 @@ export default function TeamWorkspacePage() {
         </div>
       </div>
 
-      {/* ── HERO HEADER (LinkedIn Org / Discord Style) ────────────────── */}
       <div className="relative border-b border-border bg-card overflow-hidden">
-        {/* Cover Banner with cyber gradient & mesh styling */}
         <div
           className="h-36 sm:h-48 w-full relative bg-cover bg-center"
           style={{
-            backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85)), radial-gradient(circle at 20% 50%, ${team.avatar_color || '#3b82f6'}44, transparent 70%)`
+            backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85)), radial-gradient(circle at 20% 50%, ${team.avatar_color || '#3b82f6'}44, transparent 70%)`,
           }}
         >
           <div className="absolute inset-0 bg-grid-white/[0.03] bg-[size:24px_24px]" />
@@ -364,11 +346,9 @@ export default function TeamWorkspacePage() {
           </div>
         </div>
 
-        {/* Hero Identity Content */}
         <div className="max-w-6xl mx-auto px-4 sm:px-8 pb-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-16">
             <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4">
-              {/* Squad Avatar Badge */}
               <div
                 className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl flex items-center justify-center text-white font-extrabold text-3xl shadow-xl border-4 border-background shrink-0 relative overflow-hidden"
                 style={{ backgroundColor: team.avatar_color || getAvatarColor(team.id) }}
@@ -377,14 +357,12 @@ export default function TeamWorkspacePage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent pointer-events-none" />
               </div>
 
-              {/* Identity & Status Pill */}
               <div className="space-y-1 sm:mb-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-xl sm:text-2xl font-black tracking-tight">{team.name}</h1>
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
                     {team.category || 'Tech Squad'}
                   </span>
-                  {/* Hiring status indicator */}
                   {isActivelyRecruiting ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
@@ -413,7 +391,6 @@ export default function TeamWorkspacePage() {
               </div>
             </div>
 
-            {/* Hero Action Hub */}
             <div className="flex items-center gap-2 sm:mb-1">
               <button
                 onClick={handleStartCall}
@@ -436,7 +413,6 @@ export default function TeamWorkspacePage() {
           </div>
         </div>
 
-        {/* ── Tab Navigation Bar ────────────────────────────────────────── */}
         <div className="border-t border-border bg-card/40 px-4 sm:px-8">
           <div className="max-w-6xl mx-auto flex items-center gap-2 overflow-x-auto py-2.5">
             {[
@@ -468,154 +444,18 @@ export default function TeamWorkspacePage() {
         </div>
       </div>
 
-      {/* ── Main Workspace Body ────────────────────────────────────────── */}
       <main className="max-w-6xl mx-auto p-4 sm:p-8">
-        {/* ── TAB 1: OVERVIEW & ROSTER ─────────────────────────────────── */}
         {activeTab === 'overview' && (
-          <div className="space-y-6">
-            {/* Squad Mission & Required Skills */}
-            <div className="grid md:grid-cols-3 gap-4">
-              <div className="md:col-span-2 bg-card border border-border rounded-2xl p-6 space-y-4 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-primary" /> Squad Mission & Objective
-                  </h2>
-                </div>
-                <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
-                  {parseDescription(team.description) || 'This squad has not published a detailed mission statement yet.'}
-                </p>
-
-                {team.tags && team.tags.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-border/50">
-                    <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Required Tech Stack & Skills</p>
-                    <div className="flex flex-wrap gap-2">
-                      {team.tags.map((tag: string) => (
-                        <span key={tag} className="text-xs font-semibold px-3 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20">
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Leader Spotlight Card */}
-              {team.leader && (
-                <div className="bg-card border-2 border-primary/30 rounded-2xl p-5 flex flex-col justify-between space-y-4 shadow-xs">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                        Squad Leader
-                      </span>
-                      <Crown className="w-4 h-4 text-amber-500" />
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm"
-                        style={{ backgroundColor: team.leader.avatar_color || getAvatarColor(team.leader.id) }}
-                      >
-                        {getInitials(`${team.leader.first_name || ''} ${team.leader.last_name || ''}`)}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm truncate">
-                          {team.leader.first_name} {team.leader.last_name}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">{team.leader.university || 'Student'}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Link
-                    href={`/profile/${team.leader.id}`}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-muted hover:bg-accent text-xs font-semibold rounded-xl text-foreground transition-colors"
-                  >
-                    <span>View Leader Profile</span>
-                    <ExternalLink className="w-3 h-3 text-muted-foreground" />
-                  </Link>
-                </div>
-              )}
-            </div>
-
-            {/* Squad Roster Grid */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-bold flex items-center gap-2">
-                    <Users className="w-4 h-4 text-primary" /> Active Squad Roster
-                  </h2>
-                  <p className="text-xs text-muted-foreground">Collaborators currently building in this squad</p>
-                </div>
-                <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-muted text-muted-foreground">
-                  {memberCount} / {maxSize} Filled
-                </span>
-              </div>
-
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {/* All Members List */}
-                {team.team_members?.map((member: any) => {
-                  const u = member.users || member.user;
-                  const memberId = member.user_id || u?.id;
-                  const memberIsLeader = member.role === 'leader' || memberId === team.leader_id;
-
-                  return (
-                    <div
-                      key={memberId}
-                      className={cn(
-                        'bg-card border rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-xs transition-all',
-                        memberIsLeader ? 'border-primary/40 bg-primary/[0.02]' : 'border-border'
-                      )}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-xs"
-                          style={{ backgroundColor: u?.avatar_color || getAvatarColor(memberId) }}
-                        >
-                          {getInitials(`${u?.first_name || ''} ${u?.last_name || ''}`)}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <p className="font-bold text-sm truncate">
-                              {u?.first_name ? `${u.first_name} ${u.last_name || ''}` : 'Squad Member'}
-                            </p>
-                            {memberIsLeader && <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-                          </div>
-                          <p className="text-xs text-muted-foreground truncate">{u?.university || 'Collaborator'}</p>
-                          <span className={cn(
-                            'inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md',
-                            memberIsLeader ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-muted text-muted-foreground'
-                          )}>
-                            {memberIsLeader ? 'Squad Lead' : 'Member'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Leader Controls for non-leader members */}
-                      {isLeader && !memberIsLeader && (
-                        <div className="border-t border-border/50 pt-2 flex items-center justify-between">
-                          <button
-                            onClick={() => setTransferTarget({ id: memberId, name: `${u?.first_name} ${u?.last_name}` })}
-                            className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1"
-                          >
-                            <Crown className="w-3 h-3" /> Make Leader
-                          </button>
-                          <button
-                            onClick={() => handleKickMember(memberId)}
-                            className="text-[11px] font-semibold text-destructive hover:underline flex items-center gap-1"
-                          >
-                            <UserMinus className="w-3 h-3" /> Remove
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <TeamOverviewTab
+            team={team}
+            memberCount={memberCount}
+            maxSize={maxSize}
+            isLeader={isLeader}
+            onSelectTransferTarget={setTransferTarget}
+            onKickMember={handleKickMember}
+          />
         )}
 
-        {/* ── TAB 2: CLASSWORK & ACADEMIC SPRINTS (Google Classroom / Canvas) ── */}
         {activeTab === 'classwork' && (
           <TeamClassworkView
             teamId={teamId}
@@ -626,7 +466,6 @@ export default function TeamWorkspacePage() {
           />
         )}
 
-        {/* ── TAB 3: SQUAD GROUP CHAT (Discord style) ────────────────── */}
         {activeTab === 'chat' && (
           <TeamChatTab
             team={team}
@@ -647,7 +486,6 @@ export default function TeamWorkspacePage() {
           />
         )}
 
-        {/* ── TAB 4: WIKI & SPECS (Notion Style Knowledge Base) ────────── */}
         {activeTab === 'docs' && (
           <TeamDocsView
             teamId={teamId}
@@ -658,228 +496,38 @@ export default function TeamWorkspacePage() {
           />
         )}
 
-        {/* ── TAB 5: SQUAD SETTINGS (Leader only) ──────────────────────── */}
         {activeTab === 'settings' && isLeader && (
-          <div className="bg-card border border-border rounded-2xl p-6 space-y-6 max-w-2xl shadow-xs">
-            <div>
-              <h2 className="text-base font-bold">Squad Recruitment & Mission Settings</h2>
-              <p className="text-xs text-muted-foreground">Manage hiring availability, mission tags, and lifecycle</p>
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border border-border">
-                <div>
-                  <p className="text-xs font-bold text-foreground">Recruitment Status</p>
-                  <p className="text-[11px] text-muted-foreground">When open, other students can discover your squad and apply.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsOpenHiring(!isOpenHiring)}
-                  className={cn(
-                    'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors',
-                    isOpenHiring ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'bg-muted text-muted-foreground border border-border'
-                  )}
-                >
-                  {isOpenHiring ? '🟢 Actively Recruiting' : '🔴 Closed'}
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mission Statement</label>
-                <textarea
-                  rows={3}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="w-full text-xs bg-muted/50 rounded-xl p-3 border border-border focus:border-primary focus:outline-none"
-                  placeholder="What is your squad building?"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Skill Tags</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={tagInput}
-                    onChange={(e) => setTagInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
-                    placeholder="e.g. React, Next.js, Python"
-                    className="flex-1 text-xs bg-muted/50 rounded-xl px-3 py-2 border border-border focus:border-primary focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={addTag}
-                    className="px-3 py-2 bg-secondary text-secondary-foreground text-xs font-semibold rounded-xl"
-                  >
-                    Add
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {tags.map((t) => (
-                    <span key={t} className="text-xs bg-muted px-2.5 py-1 rounded-lg flex items-center gap-1">
-                      #{t}
-                      <button type="button" onClick={() => removeTag(t)} className="hover:text-destructive">
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSaveSettings}
-                disabled={savingSettings}
-                className="px-4 py-2 bg-primary text-primary-foreground text-xs font-semibold rounded-xl hover:bg-primary/90 transition-colors"
-              >
-                {savingSettings ? 'Saving…' : 'Save Changes'}
-              </button>
-            </div>
-
-            {/* Danger Zone */}
-            <div className="border-t border-border pt-6 space-y-3">
-              <h3 className="text-xs font-bold uppercase text-destructive tracking-wider flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4" /> Danger Zone
-              </h3>
-              <p className="text-xs text-muted-foreground">Permanently disband this squad and remove all membership records.</p>
-              <button
-                type="button"
-                onClick={handleDeleteTeam}
-                className="px-4 py-2 bg-destructive/10 text-destructive text-xs font-semibold rounded-xl hover:bg-destructive/20 transition-colors flex items-center gap-1.5"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Delete Squad
-              </button>
-            </div>
-          </div>
+          <TeamSettingsTab
+            isOpenHiring={isOpenHiring}
+            setIsOpenHiring={setIsOpenHiring}
+            editDescription={editDescription}
+            setEditDescription={setEditDescription}
+            tagInput={tagInput}
+            setTagInput={setTagInput}
+            tags={tags}
+            onAddTag={addTag}
+            onRemoveTag={removeTag}
+            onSaveSettings={handleSaveSettings}
+            savingSettings={savingSettings}
+            onDeleteTeam={handleDeleteTeam}
+          />
         )}
       </main>
 
-      {/* ── LEADER JOIN REQUESTS DRAWER (LinkedIn Job Manager Style) ──── */}
-      <AnimatePresence>
-        {showRequestsDrawer && (
-          <div className="fixed inset-0 z-50 overflow-hidden bg-background/60 backdrop-blur-xs flex justify-end">
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="w-full max-w-md bg-card border-l border-border h-full flex flex-col shadow-2xl"
-            >
-              <div className="p-4 border-b border-border flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-primary" />
-                  <h3 className="text-sm font-bold">Applicant Queue ({joinRequests.length})</h3>
-                </div>
-                <button
-                  onClick={() => setShowRequestsDrawer(false)}
-                  className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+      <TeamJoinRequestsDrawer
+        open={showRequestsDrawer}
+        onClose={() => setShowRequestsDrawer(false)}
+        loading={loadingRequests}
+        joinRequests={joinRequests}
+        onRespond={handleRespondRequest}
+      />
 
-              <div className="p-4 flex-1 overflow-y-auto space-y-3">
-                {loadingRequests ? (
-                  <p className="text-center text-xs text-muted-foreground py-8">Loading applicant profiles…</p>
-                ) : joinRequests.length === 0 ? (
-                  <div className="text-center py-12 text-muted-foreground space-y-2">
-                    <UserCheck className="w-8 h-8 mx-auto opacity-40 text-primary" />
-                    <p className="text-xs font-semibold">No pending requests</p>
-                    <p className="text-[11px]">When students apply to your squad, their pitch will appear here.</p>
-                  </div>
-                ) : (
-                  joinRequests.map((req) => {
-                    const applicant = req.users;
-                    return (
-                      <div key={req.id} className="p-4 rounded-2xl border border-border bg-muted/20 flex flex-col gap-3">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-3">
-                            <div
-                              className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0"
-                              style={{ backgroundColor: applicant?.avatar_color || getAvatarColor(applicant?.id || 'x') }}
-                            >
-                              {getInitials(`${applicant?.first_name || ''} ${applicant?.last_name || ''}`)}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-bold text-xs">
-                                {applicant?.first_name} {applicant?.last_name}
-                              </p>
-                              <p className="text-[10px] text-muted-foreground truncate">
-                                {applicant?.university || applicant?.email}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="text-[10px] text-muted-foreground shrink-0">{timeAgo(req.created_at)}</span>
-                        </div>
-
-                        {req.message && (
-                          <p className="text-xs text-foreground bg-card border border-border/60 p-2.5 rounded-xl italic">
-                            "{req.message}"
-                          </p>
-                        )}
-
-                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
-                          <button
-                            onClick={() => handleRespondRequest(req.id, 'reject')}
-                            className="px-3 py-1.5 rounded-xl border border-destructive/30 text-destructive hover:bg-destructive/10 text-xs font-semibold transition-colors"
-                          >
-                            Decline
-                          </button>
-                          <button
-                            onClick={() => handleRespondRequest(req.id, 'accept')}
-                            className="px-4 py-1.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-colors shadow-xs"
-                          >
-                            Accept
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ── TRANSFER LEADERSHIP CONFIRMATION MODAL ─────────────────────── */}
-      <AnimatePresence>
-        {transferTarget && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/60 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm bg-card border border-border rounded-2xl p-6 space-y-4 shadow-xl"
-            >
-              <div className="flex items-center gap-2.5 text-amber-500">
-                <Crown className="w-5 h-5" />
-                <h3 className="font-bold text-sm text-foreground">Transfer Leadership?</h3>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Are you sure you want to transfer squad leadership to <strong className="text-foreground">{transferTarget.name}</strong>? You will become a regular squad member and surrender administrative powers.
-              </p>
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setTransferTarget(null)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold hover:bg-muted"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTransferLeadership}
-                  disabled={transferring}
-                  className="px-4 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition-colors"
-                >
-                  {transferring ? 'Transferring…' : 'Confirm Transfer'}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <TransferLeadershipModal
+        target={transferTarget}
+        transferring={transferring}
+        onCancel={() => setTransferTarget(null)}
+        onConfirm={handleTransferLeadership}
+      />
     </div>
   );
 }

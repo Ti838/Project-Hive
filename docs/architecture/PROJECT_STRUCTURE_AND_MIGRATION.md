@@ -45,10 +45,13 @@
   and the shared API transport/client modules (`src/lib/api-client/*`) are
   split by domain behind compatibility barrels (`src/types/index.ts`,
   `src/lib/api.ts`).
-- Large frontend modules remain, including team detail, settings,
-  landing hero, people, register, and feed. Refactor them by
-  feature with behavior validation rather than rewriting the application
-  wholesale.
+- Team workspace (`src/app/(app)/teams/[id]/page.tsx`) and user settings
+  (`src/app/(app)/settings/page.tsx`) delegate tab/drawer views to modular
+  components under `src/features/teams/components/` and
+  `src/features/settings/components/`.
+- Remaining large frontend modules include landing hero, people, register,
+  and feed. Refactor them by feature with behavior validation rather than
+  rewriting the application wholesale.
 
 ## 2. Architecture Decisions
 
