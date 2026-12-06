@@ -154,6 +154,10 @@ export const adminApi = {
       method: 'PATCH',
       body: JSON.stringify({ branding }),
     }),
+  purgeCache: () =>
+    request<{ ok: boolean; message: string }>('/admin/cache/purge', {
+      method: 'POST',
+    }),
   getAuditLogs: (params?: { page?: number; limit?: number; action?: string; search?: string }) => {
     const q = new URLSearchParams();
     if (params?.page) q.set('page', String(params.page));

@@ -13,7 +13,7 @@ import {
   getAuditLogs, getAdminHealth, getClientTelemetry,
   getDeviceStats, getUserSessionsAdmin, revokeSessionAdmin,
   getSecurityPosture, triggerBreakGlass,
-  getBrandingConfig, updateBrandingConfig,
+  getBrandingConfig, updateBrandingConfig, purgeCache,
 } from '../controllers/admin.controller.js';
 import { supabaseAdmin } from '../config/supabase.js';
 
@@ -65,6 +65,7 @@ router.get('/flags',                    getSystemFlags);
 router.patch('/flags',                  updateFlags);
 router.get('/branding',                 getBrandingConfig);
 router.patch('/branding',               updateBrandingConfig);
+router.post('/cache/purge',             purgeCache);
 
 // ── Audit Ledger ───────────────────────────────────────
 router.get('/audit-logs',               getAuditLogs);

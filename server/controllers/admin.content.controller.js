@@ -118,13 +118,22 @@ export async function getModerationQueue(req, res, next) {
 export async function resolveReport(req, res, next) {
   try {
     const { id } = req.params;
-    const { status = 'resolved', resolutionNotes = '', actionTaken = null, deleteTarget = false } = req.body;
+    const {
+      status = 'resolved',
+      resolutionNotes,
+      resolution_notes,
+      actionTaken,
+      action_taken,
+      deleteTarget = false,
+    } = req.body || {};
+    const finalNotes = resolutionNotes ?? resolution_notes ?? '';
+    const finalAction = actionTaken ?? action_taken ?? null;
 
     const { data: rep } = await supabaseAdmin.from('content_reports').select('*').eq('id', id).single();
     if (!rep) return res.status(404).json({ error: 'Report not found' });
 
     // Optional target deletion
-    if (deleteTarget && rep.target_id) {
+    if ((deleteTarget || finalAction === 'delete_content') && rep.target_id) {
       if (rep.target_type === 'post') {
         await supabaseAdmin.from('posts').delete().eq('id', rep.target_id);
       }
@@ -134,7 +143,7 @@ export async function resolveReport(req, res, next) {
       .from('content_reports')
       .update({
         status,
-        resolution_notes: resolutionNotes,
+        resolution_notes: finalNotes,
         resolved_by: req.user.id && req.user.id !== 'admin' ? req.user.id : null,
         updated_at: new Date().toISOString(),
       })
@@ -151,7 +160,7 @@ export async function resolveReport(req, res, next) {
       action: 'RESOLVE_REPORT',
       targetType: rep.target_type,
       targetId: rep.target_id,
-      details: { reportId: id, status, resolutionNotes, actionTaken, deleteTarget },
+      details: { reportId: id, status, resolutionNotes: finalNotes, actionTaken: finalAction, deleteTarget },
       req,
     });
 

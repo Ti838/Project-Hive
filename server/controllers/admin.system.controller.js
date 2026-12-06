@@ -1,6 +1,8 @@
 // Admin system telemetry: stats, flags, health checks, security posture, and break-glass controls.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { cacheService } from '../services/cache.service.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 import { getActiveUsers, getIo } from '../services/socket.service.js';
 import {
   broadcastAdminUpdate,
@@ -109,6 +111,8 @@ export async function getSystemFlags(req, res) {
 }
 
 export async function updateFlags(req, res) {
+  const input =
+    req.body?.flags && typeof req.body.flags === 'object' ? req.body.flags : req.body || {};
   const allowed = [
     'maintenanceMode',
     'registrationEnabled',
@@ -119,8 +123,8 @@ export async function updateFlags(req, res) {
   ];
   const updates = [];
   for (const key of allowed) {
-    if (req.body[key] !== undefined) {
-      FLAGS[key] = Boolean(req.body[key]);
+    if (input[key] !== undefined) {
+      FLAGS[key] = Boolean(input[key]);
       updates.push({ key, value: FLAGS[key], updated_at: new Date().toISOString() });
     }
   }
@@ -163,7 +167,7 @@ export async function getAuditLogs(req, res, next) {
 
     let q = supabaseAdmin
       .from('admin_audit_logs')
-      .select('*', { count: 'exact' });
+      .select('*, admin:users!admin_id(id, first_name, last_name, email)', { count: 'exact' });
 
     if (actionFilter) {
       q = q.ilike('action', `%${actionFilter}%`);
@@ -172,9 +176,19 @@ export async function getAuditLogs(req, res, next) {
       q = q.or(`admin_email.ilike.%${s}%,action.ilike.%${s}%,target_type.ilike.%${s}%,target_id.ilike.%${s}%`);
     }
 
-    const { data: logs, error, count } = await q
+    let { data: logs, error, count } = await q
       .range(offset, offset + limitNum - 1)
       .order('created_at', { ascending: false });
+
+    if (error && error.message?.includes('relationship')) {
+      let fallbackQ = supabaseAdmin.from('admin_audit_logs').select('*', { count: 'exact' });
+      if (actionFilter) fallbackQ = fallbackQ.ilike('action', `%${actionFilter}%`);
+      if (s) fallbackQ = fallbackQ.or(`admin_email.ilike.%${s}%,action.ilike.%${s}%,target_type.ilike.%${s}%,target_id.ilike.%${s}%`);
+      const fallbackRes = await fallbackQ.range(offset, offset + limitNum - 1).order('created_at', { ascending: false });
+      logs = fallbackRes.data;
+      error = fallbackRes.error;
+      count = fallbackRes.count;
+    }
 
     if (error) {
       if (error.message?.includes('does not exist')) {
@@ -183,7 +197,21 @@ export async function getAuditLogs(req, res, next) {
       throw error;
     }
 
-    res.json({ logs: logs || [], total: count || 0, page: pageNum, limit: limitNum });
+    const hydratedLogs = (logs || []).map((l) => {
+      if (l.admin && l.admin.first_name) return l;
+      const email = l.admin_email || 'system@projecthive.com';
+      return {
+        ...l,
+        admin: {
+          id: l.admin_id || 'admin',
+          email,
+          first_name: l.admin_id ? email.split('@')[0] : 'Super',
+          last_name: l.admin_id ? '' : 'Admin',
+        },
+      };
+    });
+
+    res.json({ logs: hydratedLogs, total: count || 0, page: pageNum, limit: limitNum });
   } catch (err) {
     next(err);
   }
@@ -392,7 +420,6 @@ export async function getSecurityPosture(req, res, next) {
       { count: totalUsers },
       { count: verifiedUsers },
       { count: bannedUsers },
-      { count: adminCount },
       { data: admins },
       { count: activeSessionsCount },
       { count: pendingReportsCount },
@@ -401,7 +428,6 @@ export async function getSecurityPosture(req, res, next) {
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).eq('is_verified', true),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).eq('is_banned', true),
-      supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).in('role', ['admin', 'super_admin', 'moderator']),
       supabaseAdmin.from('users').select('id, email, first_name, last_name, role, is_banned, is_verified, created_at, avatar, avatar_color').in('role', ['admin', 'super_admin', 'moderator']),
       supabaseAdmin.from('user_sessions').select('*', { count: 'exact', head: true }).is('revoked_at', null).then(r => r, () => ({ count: 1 })),
       supabaseAdmin.from('content_reports').select('*', { count: 'exact', head: true }).eq('status', 'pending').then(r => r, () => ({ count: 0 })),
@@ -417,6 +443,33 @@ export async function getSecurityPosture(req, res, next) {
       pendingReportsCount: pendingReportsCount || 0,
     });
 
+    const rootAdminEmail = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
+    const mappedAdmins = (admins || []).map(a => ({
+      id: a.id,
+      email: a.email,
+      name: `${a.first_name || ''} ${a.last_name || ''}`.trim() || a.email,
+      role: a.role,
+      isVerified: a.is_verified,
+      isBanned: a.is_banned,
+      createdAt: a.created_at,
+      avatar: a.avatar,
+      avatarColor: a.avatar_color,
+    }));
+
+    if (rootAdminEmail && !mappedAdmins.some((a) => a.email?.toLowerCase() === rootAdminEmail)) {
+      mappedAdmins.unshift({
+        id: 'root-admin',
+        email: rootAdminEmail,
+        name: 'Super Administrator',
+        role: 'super_admin',
+        isVerified: true,
+        isBanned: false,
+        createdAt: null,
+        avatar: null,
+        avatarColor: 'amber',
+      });
+    }
+
     res.json({
       score,
       postureStatus,
@@ -425,22 +478,12 @@ export async function getSecurityPosture(req, res, next) {
         verifiedUsers: verifiedUsers || 0,
         unverifiedUsers: Math.max(0, (totalUsers || 0) - (verifiedUsers || 0)),
         bannedUsers: bannedUsers || 0,
-        adminCount: adminCount || 0,
+        adminCount: mappedAdmins.length,
         activeSessionsCount: activeSessionsCount || 0,
         pendingReportsCount: pendingReportsCount || 0,
       },
       flags,
-      admins: (admins || []).map(a => ({
-        id: a.id,
-        email: a.email,
-        name: `${a.first_name || ''} ${a.last_name || ''}`.trim(),
-        role: a.role,
-        isVerified: a.is_verified,
-        isBanned: a.is_banned,
-        createdAt: a.created_at,
-        avatar: a.avatar,
-        avatarColor: a.avatar_color,
-      })),
+      admins: mappedAdmins,
       recentAuditLogs: recentAuditLogs || [],
       timestamp: new Date().toISOString(),
     });
@@ -556,6 +599,30 @@ export async function updateBrandingConfig(req, res, next) {
     }
 
     res.json({ ok: true, message: 'Platform branding updated', branding: updatedBranding });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function purgeCache(req, res, next) {
+  try {
+    await cacheService.delPattern('*');
+    await invalidatePublicStats({ section: 'all', notifyAdmin: true });
+
+    broadcastAdminUpdate('PURGE_CACHE', 'All application & stats caches flushed', {
+      admin: req.user?.email,
+    });
+    await logAdminAction({
+      adminId: req.user?.id,
+      email: req.user?.email,
+      action: 'PURGE_CACHE',
+      targetType: 'system_cache',
+      targetId: 'all',
+      details: { reason: 'Manual administrative cache flush' },
+      req,
+    });
+
+    res.json({ ok: true, message: 'All application caches flushed and live stats refreshed.' });
   } catch (err) {
     next(err);
   }

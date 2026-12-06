@@ -337,7 +337,7 @@ export default function AdminSecurityPage() {
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right font-mono text-[11px] text-muted-foreground">
-                    {new Date(adm.createdAt).toLocaleDateString()}
+                    {adm.createdAt ? new Date(adm.createdAt).toLocaleDateString() : 'Env Config'}
                   </td>
                 </tr>
               ))}

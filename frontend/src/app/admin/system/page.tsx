@@ -144,10 +144,11 @@ export default function AdminSystemPage() {
   const handlePurgeCache = async () => {
     try {
       setCachePurging(true);
-      // Wait 1.2s to simulate edge cache purge
-      await new Promise((r) => setTimeout(r, 1200));
-      setNotice('Edge HTTP and Redis memory caches flushed successfully.');
-      setTimeout(() => setNotice(null), 3000);
+      const res = await api.admin.purgeCache();
+      setNotice(res?.message || 'Application and edge caches flushed successfully.');
+      setTimeout(() => setNotice(null), 3500);
+    } catch (err: any) {
+      setNotice(err?.message || 'Failed to purge server caches.');
     } finally {
       setCachePurging(false);
     }

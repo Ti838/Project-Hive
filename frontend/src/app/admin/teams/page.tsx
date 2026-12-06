@@ -226,7 +226,7 @@ export default function AdminTeamsPage() {
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <Link
-                          href={`/teams`}
+                          href={`/teams/${t.id}`}
                           className="p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                           title="Open Squad in Workspace"
                         >
