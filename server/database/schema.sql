@@ -652,9 +652,13 @@ END $$;
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
 
 -- ── 20.1 Users ──
+-- Direct anon/public table reads are disabled because users contains sensitive columns
+-- (password_hash, refresh_tokens, verification/reset tokens). Public projections are
+-- served exclusively through Express endpoints using the service_role client.
 DROP POLICY IF EXISTS "authenticated_select_users" ON "public"."users";
-CREATE POLICY "authenticated_select_users" ON "public"."users" 
-  FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "authenticated_select_own_user" ON "public"."users";
+CREATE POLICY "authenticated_select_own_user" ON "public"."users" 
+  FOR SELECT TO authenticated USING (auth.uid() = id);
 
 DROP POLICY IF EXISTS "authenticated_update_users" ON "public"."users";
 CREATE POLICY "authenticated_update_users" ON "public"."users" 
@@ -724,17 +728,11 @@ CREATE POLICY "authenticated_tasks_modify" ON "public"."tasks"
   WITH CHECK (EXISTS (SELECT 1 FROM "public"."projects" WHERE id = project_id AND owner_id = auth.uid()));
 
 -- ── 20.5 Conversations & Messages ──
+-- Private messaging is mediated by the Express backend using service_role with explicit
+-- participant authorization checks. Broad client SELECT/INSERT policies are dropped.
 DROP POLICY IF EXISTS "authenticated_select_conversations" ON "public"."conversations";
-CREATE POLICY "authenticated_select_conversations" ON "public"."conversations" 
-  FOR SELECT TO authenticated USING (true);
-
 DROP POLICY IF EXISTS "authenticated_insert_conversations" ON "public"."conversations";
-CREATE POLICY "authenticated_insert_conversations" ON "public"."conversations" 
-  FOR INSERT TO authenticated WITH CHECK (true);
-
 DROP POLICY IF EXISTS "authenticated_select_messages" ON "public"."messages";
-CREATE POLICY "authenticated_select_messages" ON "public"."messages" 
-  FOR SELECT TO authenticated USING (true);
 
 DROP POLICY IF EXISTS "authenticated_insert_messages" ON "public"."messages";
 CREATE POLICY "authenticated_insert_messages" ON "public"."messages" 
@@ -779,13 +777,10 @@ CREATE POLICY "auth_notifications_all" ON "public"."notifications"
   FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- ── 20.8 WebRTC Calls ──
+-- Call sessions and participants are managed through Express/LiveKit endpoints via
+-- service_role; direct client policies with USING (true) are intentionally omitted.
 DROP POLICY IF EXISTS "auth_call_sessions" ON "public"."call_sessions";
-CREATE POLICY "auth_call_sessions" ON "public"."call_sessions" 
-  FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "auth_call_participants" ON "public"."call_participants";
-CREATE POLICY "auth_call_participants" ON "public"."call_participants" 
-  FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 -- ── 20.9 Two-Way Helpline & Support Tickets (Strict IDOR Isolation) ──
 DROP POLICY IF EXISTS "user_select_own_support_tickets" ON "public"."support_tickets";
@@ -806,8 +801,8 @@ CREATE POLICY "read_system_flags" ON "public"."system_flags"
   FOR SELECT TO authenticated, anon USING (true);
 
 -- ── 20.11 Social Graph, Stories & Pinned Items ──
+-- Friends graph reads are served through Express endpoints; drop permissive client read policy.
 DROP POLICY IF EXISTS "auth_read_friends" ON "public"."friends";
-CREATE POLICY "auth_read_friends" ON "public"."friends" FOR SELECT TO authenticated USING (true);
 
 DROP POLICY IF EXISTS "auth_manage_pins" ON "public"."conversation_pins";
 CREATE POLICY "auth_manage_pins" ON "public"."conversation_pins" FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);

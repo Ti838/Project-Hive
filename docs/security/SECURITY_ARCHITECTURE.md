@@ -58,11 +58,11 @@ Unlike conventional applications where admin routes share standard user layouts,
 | Resource / Capability | Student | Moderator | Admin | Super Admin | Enforcement Point |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **View Public Landing & Showcases** | ✅ | ✅ | ✅ | ✅ | Public Route |
-| **Edit Own Student Profile** | ✅ | ✅ | ✅ | ✅ | RLS + JWT Check |
-| **Create & Lead Squad / Team** | ✅ | ✅ | ✅ | ✅ | Team Controller |
-| **Create / Update Project Tasks** | Squad Member | Squad Member | ✅ | ✅ | RLS + Membership Check |
-| **Join Audio/Video SFU Meetings** | Verified Student | Verified Student | ✅ | ✅ | LiveKit Token Controller |
-| **Access HiveMind AI Inference** | 30 req/min | 60 req/min | Unlimited | Unlimited | Express RateLimiter |
+| **Edit Own Student Profile** | ✅ | ✅ | ✅ | ✅ | Express JWT + `users.profile.controller.js` |
+| **Create & Lead Squad / Team** | ✅ | ✅ | ✅ | ✅ | Express JWT + Team Controller |
+| **Create / Update Project Tasks** | Squad Member | Squad Member | ✅ | ✅ | Express Controller Ownership/Membership Check |
+| **Join Audio/Video SFU Meetings** | Verified Student | Verified Student | ✅ | ✅ | `calls.controller.js` + `livekit.service.js` |
+| **Access HiveMind AI Inference** | 30 req/min (IP) + 60/hr | 30 req/min (IP) + 60/hr | 30 req/min (IP) + 60/hr | 30 req/min (IP) + 60/hr | `aiLimiter` + `checkLimit()` |
 | **Access Admin Console (`/admin/*`)**| ❌ | ❌ | ✅ | ✅ | `adminAuth.js` + `DesktopGate` |
 | **Review User Reports & Moderation** | ❌ | ✅ | ✅ | ✅ | Moderation Controller |
 | **Issue Disciplinary 3-Strike Warning**| ❌ | ✅ | ✅ | ✅ | Moderation Controller |
@@ -79,11 +79,11 @@ Unlike conventional applications where admin routes share standard user layouts,
 | Threat Category | Description | ProjectHive Countermeasure |
 | :--- | :--- | :--- |
 | **Spoofing Identity** | Attacker attempts to forge user tokens or impersonate administrators. | HMAC-SHA256 tokens verified against server secret; admin routes require fresh database role lookup. |
-| **Tampering with Data** | Attacker modifies task status or messages belonging to other squads. | PostgreSQL Row Level Security (RLS) ensures queries only match records where `team_id IN (user_teams)`. |
-| **Repudiation** | Malicious actor denies performing destructive administrative action. | Structured `audit_logs` record `actor_id`, `action`, `target_id`, `client_ip`, and `timestamp`. |
-| **Information Disclosure** | Secret keys (LiveKit, Supabase Service Role) leaked via frontend bundles. | Strict separation: frontend utilizes public publishable keys; service role and LiveKit secrets reside solely in backend `.env`. |
-| **Denial of Service** | Bot flooding on AI endpoints or authentication endpoints. | Express Rate Limiter tiers: Auth (10 req/15m), AI (20 req/m), General API (100 req/m). Circuit breakers isolate external SFU/AI failures. |
-| **Elevation of Privilege** | Student user submits `PUT /api/users/me` with `role: "admin"`. | Controller strips `role` and `is_banned` from student update payloads (`whitelistInputFields`). |
+| **Tampering with Data** | Attacker modifies task status or messages belonging to other squads. | Express controllers enforce ownership/membership via JWT + `service_role`; PostgreSQL RLS defends against direct client queries (`user_sessions` and sensitive tables restrict/omit permissive client policies). |
+| **Repudiation** | Malicious actor denies performing destructive administrative action. | Structured `admin_audit_logs` record `admin_id`, `action`, `target_id`, `ip_address`, `details`, and `created_at`. |
+| **Information Disclosure** | Secret keys (LiveKit, Supabase Service Role) leaked via frontend bundles. | Strict separation: frontend utilizes public `NEXT_PUBLIC_*` keys; service role and LiveKit secrets reside solely in backend `.env`. |
+| **Denial of Service** | Bot flooding on AI endpoints or authentication endpoints. | Express rate limiters in `server/middleware/rateLimiter.js` & `app.js`: Global API (300 req/15m on `/api/`), Auth (`authLimiter`: 20 req/15m with `skipSuccessfulRequests: true`), AI (`aiLimiter`: 30 req/min per IP, plus `checkLimit` per-user/IP hourly caps). Note: `uploadLimiter` (15 req/15m) is defined in `rateLimiter.js` but not mounted in `app.js`. |
+| **Elevation of Privilege** | Student user submits profile update with `role: "admin"`. | `users.profile.controller.js` (`updateProfile`) explicitly copies only allowlisted profile fields into `updates`, omitting `role`, `is_banned`, `password_hash`, and `refresh_tokens`. |
 
 ---
 

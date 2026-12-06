@@ -119,3 +119,42 @@ test('schema does not seed a hard-coded administrator account', () => {
 
   assert.doesNotMatch(schema, /INSERT INTO "public"\."users"/i);
 });
+
+test('schema and migration do not grant broad anon/authenticated read policies on sensitive tables', () => {
+  const schema = readFileSync(new URL('../../database/schema.sql', import.meta.url), 'utf8');
+  const migration = readFileSync(
+    new URL('../../database/migrations/20261206_harden_client_rls_policies.sql', import.meta.url),
+    'utf8'
+  );
+
+  // users table holds password_hash and token fields, so anon/all-rows select must not exist
+  assert.doesNotMatch(
+    schema,
+    /CREATE POLICY "authenticated_select_users" ON "public"\."users"[\s\S]*?USING\s*\(true\)/i
+  );
+  assert.match(
+    schema,
+    /CREATE POLICY "authenticated_select_own_user" ON "public"\."users"\s+FOR SELECT TO authenticated USING \(auth\.uid\(\) = id\)/i
+  );
+
+  // Private messaging, calls, and friends tables must not expose USING (true) client policies
+  for (const table of ['conversations', 'messages', 'call_sessions', 'call_participants', 'friends']) {
+    const createBroadPolicyPattern = new RegExp(
+      `CREATE POLICY "[^"]+" ON "public"\\."${table}"[^;]*(?:USING|WITH CHECK)\\s*\\(true\\)`,
+      'i'
+    );
+    assert.doesNotMatch(schema, createBroadPolicyPattern, `${table} must not define broad true policy`);
+  }
+
+  for (const droppedPolicy of [
+    'authenticated_select_users',
+    'authenticated_select_conversations',
+    'authenticated_insert_conversations',
+    'authenticated_select_messages',
+    'auth_call_sessions',
+    'auth_call_participants',
+    'auth_read_friends',
+  ]) {
+    assert.match(migration, new RegExp(`DROP POLICY IF EXISTS "${droppedPolicy}"`, 'i'));
+  }
+});

@@ -11,17 +11,16 @@
 
 | Area | Evidence | Current status and limits |
 | :--- | :--- | :--- |
-| Frontend | `npx tsc --noEmit --pretty false` passes (0 errors); webpack compile and TypeScript pass inside `next build`, while static prerender hit transient Windows sandbox `EPERM` on `mkdir` inside `.next` | Compile and type-check only; no end-to-end or device-matrix sign-off |
-| Frontend lint | Repository-wide `npm run lint` in `frontend/` passes with 0 errors and 354 warnings | Existing lint warnings remain |
-| Feature architecture | Messaging page is 443 lines and profile view is 433 lines after extracting feature hooks/components; the admin controller is split into domain modules behind its existing export surface | Other large frontend modules and backend controllers still need incremental refactoring |
-| Backend unit tests | 6 isolated unit tests pass (`npm test` in `server/`) | Does not verify database integration or external providers |
-| Backend lint | Lint completes with 0 errors and 74 warnings (`npm run lint` in `server/`) | Existing warnings remain |
-| Dependency audit | Root and frontend audit report 0 vulnerabilities; backend production dependencies report 0 | Backend full audit reports 5 moderate development-toolchain findings in ESLint's glob/rimraf dependency chain; no breaking forced upgrade applied |
-| Backend integration | Integration suite requires a dedicated Supabase test database | Not run; production database must not be used |
-| Public frontend probe | Homepage returned HTTP 200 on 2026-12-06 | Single request from this environment |
-| Public backend probe | Root and `/api` requests timed out after 15 seconds on 2026-12-06 | Health is unverified; timeout is not proof of outage |
-| Security/RLS | Unit test confirms explicit RLS activation for all 35 schema tables; source review also identified broad `USING (true)` policies in Section 20 of `schema.sql` and service-role RLS bypass | Policy semantics, least privilege, and deployed production behavior require review and verification |
-| Legal and privacy claims | Terms and privacy routes exist | Not reviewed against all actual data flows or legal requirements |
+| Frontend build & types | `npx tsc --noEmit --pretty false` passes (0 errors); `npm run build` (`next build --webpack`) passes and generates 41/41 static/dynamic routes | Compile, type-check, and static/dynamic bundle build only; no E2E or device-matrix sign-off |
+| Frontend lint | Repository-wide `npm run lint` in `frontend/` passes with 0 errors and 253 warnings | Pre-existing warnings remain across unedited files |
+| Feature architecture | Split `types/index.ts` and `lib/api.ts` behind compatibility barrels; modularized `teams/[id]`, `settings`, `Hero`, `register`, `people`, `feed` (alongside `messages`, `profile/view`); split `admin`, `users`, `posts`, `auth`, `ai`, `messages`, `friends`, and `teams` controllers behind re-export facades | Remaining secondary routes and legacy warnings untouched by design |
+| Backend unit tests | 29/29 isolated unit tests pass (`npm test` in `server/`) across `security`, `users`, `posts`, `auth-ai`, and `messaging-friends-teams` suites | Does not exercise live Supabase queries or external providers |
+| Backend lint | `npm run lint` in `server/` completes with 0 errors and 36 warnings | Pre-existing warnings remain outside refactored modules |
+| Dependency audit | Root (`54` deps), `frontend/` (`536` deps), and `server/` production deps (`147` prod deps via `npm audit --omit=dev`) report 0 vulnerabilities | Full `server/` audit reports 5 moderate dev-toolchain findings in ESLint's transitive `glob`/`rimraf` chain (`eslint@10.16.0` major bump not forced) |
+| Backend integration | Integration suite (`server/integration/security-suite.js`) requires dedicated `TEST_SUPABASE_URL` / `TEST_SUPABASE_SERVICE_ROLE_KEY` | Not run (blocked on isolated test DB); production DB must never be used |
+| Public service probes | Prior ledger recorded homepage HTTP 200 and backend 15s timeout on 2026-12-06; not re-verified without approved production health-check access | Live production health, WebSocket, SFU, AI, and email status remain unverified; timeout is not proof of outage |
+| Security/RLS | Unit tests confirm RLS activation across all 35 tables in `schema.sql`, no seeded admin insert, and hardened Section 20 / `20261206_harden_client_rls_policies.sql` client policies (closing `anon` `users` reads and `USING (true)` policies on `conversations`, `messages`, `call_sessions`, `call_participants`, `friends`) | Express routes use `service_role` (bypassing RLS) so route auth remains critical; deployed DB policies/grants unverified; schema vs. controller column drift noted in `DATA_MODELS_AND_ERD.md` |
+| Legal and privacy claims | `/terms` and `/privacy` routes exist | Not reviewed against all actual data flows or legal requirements; requires qualified legal review |
 
 These checks do not certify every route, user journey, production integration,
 security property, legal requirement, or deployment.

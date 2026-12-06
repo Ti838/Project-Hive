@@ -264,10 +264,13 @@ documentation as an operational source of truth:
 - The root and frontend Next.js versions and `eslint-config-next` were aligned
   to 16.4.5 on 2026-12-06. Root and frontend clean installs and a frontend
   production build passed on that date.
-- API response examples and the frontend API wrapper need a contract-level
-  comparison before standardizing an envelope.
-- Existing roadmap completion claims need evidence from tests and deployed
-  workflows, not only documentation.
+- `docs/api/API_REFERENCE.md` and `docs/api/WEBSOCKET_EVENTS.md` were reconciled
+  against `server/routes/*.js`, `server/controllers/*.js`, `server/server.js`,
+  and `server/services/socket.service.js`; legacy frontend callers still expect
+  endpoint-specific JSON shapes rather than a uniform envelope.
+- `docs/PROJECTHIVE_MASTER_ROADMAP.md` and `docs/security/AUDIT_REPORT.md` now
+  track verified local test/lint/build/audit checks separately from unverified
+  production, integration-database, and legal claims.
 
 Resolve each mismatch from source code, deployed configuration, and tests; do not
 silently choose whichever document appears newest.

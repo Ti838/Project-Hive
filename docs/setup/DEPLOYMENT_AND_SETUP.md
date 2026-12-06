@@ -14,7 +14,7 @@
 ### 1.2 Repository Setup & Installation
 ```bash
 # Clone the repository
-git clone https://github.com/TIMON838/Project-Hive.git
+git clone https://github.com/Ti838/Project-Hive.git
 cd Project-Hive
 
 # Install frontend dependencies
@@ -31,8 +31,19 @@ Create local `.env` files based on the project configuration:
    ```ini
    PORT=5000
    NODE_ENV=development
+   # CORS / App URLs
    CLIENT_URL=http://localhost:3000
+   FRONTEND_URL_PROD=https://your-frontend.vercel.app
+   APP_URL_PROD=https://your-backend.onrender.com
+
+   # JWT / KeySigner (HMAC HS256 fallback uses JWT_SECRET; optional RS256 keys)
    JWT_SECRET=your_super_secret_jwt_key_at_least_32_chars
+   # JWT_PRIVATE_KEY=...
+   # JWT_PUBLIC_KEY=...
+
+   # Optional Admin Bootstrap Promotion on matching account login
+   # ADMIN_EMAIL=admin@example.com
+   # ADMIN_PASSWORD=...
    
    # Supabase Persistence
    SUPABASE_URL=https://your-project.supabase.co
@@ -47,8 +58,13 @@ Create local `.env` files based on the project configuration:
    # AI Cascade Engine
    GROQ_API_KEY=your_groq_api_key
    GEMINI_API_KEY=your_gemini_api_key
+   OPENROUTER_API_KEY=your_openrouter_api_key
    
-   # Transactional Email
+   # Optional Redis (Socket.IO adapter & cache)
+   # REDIS_URL=redis://...
+
+   # Transactional Email (Brevo API/SMTP)
+   BREVO_API_KEY=your_brevo_api_key
    SMTP_HOST=smtp-relay.brevo.com
    SMTP_PORT=587
    SMTP_USER=your_brevo_login
@@ -98,9 +114,9 @@ flowchart TD
     end
 
     VercelEdge <-->|"HTTPS API & Dynamic Proxy"| RenderRuntime
-    RenderRuntime <-->|"PostgreSQL Pool (Port 5432)"| SupabaseDB
-    RenderRuntime <-->|"LiveKit REST API"| LiveKitSFU
-    RenderRuntime -->|"TLS SMTP (Port 587)"| BrevoRelay
+    RenderRuntime <-->|"Supabase HTTPS API (@supabase/supabase-js)"| SupabaseDB
+    RenderRuntime <-->|"LiveKit REST / Token Signing"| LiveKitSFU
+    RenderRuntime -->|"Brevo API / SMTP"| BrevoRelay
 ```
 
 ---
