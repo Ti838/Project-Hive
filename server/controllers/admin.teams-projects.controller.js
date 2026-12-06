@@ -1,3 +1,5 @@
+// Admin oversight for squads and projects: list, delete, and feature/unfeature.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { broadcastAdminUpdate, logAdminAction } from './admin.shared.js';

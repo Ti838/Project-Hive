@@ -1,3 +1,5 @@
+// Shared social post normalizers, comment/reaction hydration, and SSRF URL validator.
+
 import { supabaseAdmin } from '../config/supabase.js';
 
 export const POST_SELECT_FIELDS = `

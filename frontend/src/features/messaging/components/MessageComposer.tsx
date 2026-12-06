@@ -1,5 +1,7 @@
 'use client';
 
+// Message input bar with file upload, voice-note recording, and reply preview.
+
 import { useRef, type ChangeEvent, type ClipboardEvent } from 'react';
 import { Mic, Paperclip, Send, Trash2 } from 'lucide-react';
 

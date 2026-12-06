@@ -1,3 +1,5 @@
+// AI provider cascade (Gemini/Groq/OpenRouter), PII scrubbing, output cleanup, and rate limits.
+
 import {
   getGeminiKey,
   getGroqKey,

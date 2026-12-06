@@ -1,3 +1,5 @@
+// Account security & lifecycle: settings, password change, sessions, support tickets, deletion.
+
 import bcryptjs from 'bcryptjs';
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';

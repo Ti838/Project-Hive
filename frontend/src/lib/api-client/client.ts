@@ -1,3 +1,5 @@
+// Core HTTP fetch client: bearer/refresh token handling, device headers, and automatic retry.
+
 import type { User } from '@/types';
 import { getCachedDeviceTelemetry } from '@/lib/deviceTelemetry';
 

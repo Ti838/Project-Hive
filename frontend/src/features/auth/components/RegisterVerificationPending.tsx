@@ -1,5 +1,7 @@
 'use client';
 
+// Registration confirmation screen prompting email verification.
+
 import { MailCheck, ArrowRight } from 'lucide-react';
 
 interface RegisterVerificationPendingProps {

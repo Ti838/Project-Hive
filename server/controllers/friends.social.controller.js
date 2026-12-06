@@ -1,3 +1,5 @@
+// Follow/unfollow and block/unblock user relationships with socket updates.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { broadcastNotification, getIo } from '../services/socket.service.js';
 import { computeRelationshipState } from './friends.graph.controller.js';

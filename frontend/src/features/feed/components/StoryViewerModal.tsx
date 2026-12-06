@@ -1,5 +1,7 @@
 'use client';
 
+// Full-screen story viewer modal with progress bar and delete control.
+
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { displayName, timeAgo, getAvatarColor } from '@/lib/utils';

@@ -1,3 +1,5 @@
+// Google OAuth / Supabase PKCE login and token exchange callbacks.
+
 import { supabase, supabaseAdmin } from '../config/supabase.js';
 import { completeGoogleOAuthLogin, upsertGoogleUser } from './auth.shared.js';
 

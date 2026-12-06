@@ -1,3 +1,5 @@
+// Friend social graph queries: relationship status, friend/request lists, and mutual friends.
+
 import { supabaseAdmin } from '../config/supabase.js';
 
 export async function computeRelationshipState(userId, targetId) {

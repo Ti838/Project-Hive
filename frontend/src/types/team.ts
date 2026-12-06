@@ -1,3 +1,5 @@
+// Squads, team members, join requests, showcase projects, and Kanban task types.
+
 import type { User } from './user';
 
 export interface Team {

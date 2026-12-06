@@ -1,3 +1,5 @@
+// Browser MediaRecorder hook for recording, timing, and canceling voice notes.
+
 import { useEffect, useRef, useState } from 'react';
 
 interface UseVoiceNoteRecorderOptions {

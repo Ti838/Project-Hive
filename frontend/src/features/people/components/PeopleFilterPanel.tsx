@@ -1,5 +1,7 @@
 'use client';
 
+// People directory filter toolbar: search input, university/skill dropdowns, and availability toggle.
+
 import { Search, X, Filter, RotateCcw, GraduationCap, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

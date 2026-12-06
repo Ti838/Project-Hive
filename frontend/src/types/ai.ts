@@ -1,3 +1,5 @@
+// Hive AI studio capabilities, execution payloads, and generated project idea types.
+
 export type HiveAICapabilityType =
   | 'project_generator'
   | 'idea_analyzer'

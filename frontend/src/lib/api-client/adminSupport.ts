@@ -1,3 +1,5 @@
+// Admin moderation/telemetry and student support ticket API client endpoints.
+
 import type {
   AdminAuditLog,
   AdminHealth,

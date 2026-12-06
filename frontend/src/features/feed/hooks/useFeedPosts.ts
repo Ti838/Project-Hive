@@ -1,5 +1,7 @@
 'use client';
 
+// Social feed hook: paginated posts, stories, comments, polls, reactions, and saves.
+
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';

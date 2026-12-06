@@ -1,3 +1,5 @@
+// Link preview scraper with SSRF guard for social feed URL cards.
+
 import { validateScrapeTargetUrl } from './posts.shared.js';
 
 export async function scrapeMetadata(req, res) {

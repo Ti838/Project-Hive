@@ -1,3 +1,5 @@
+// User account, profile, session, settings, discovery filter, and friend types.
+
 export interface User {
   id: string;
   email: string;

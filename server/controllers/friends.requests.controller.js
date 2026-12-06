@@ -1,3 +1,5 @@
+// Friend request workflows: send, accept, decline, and remove friendships.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { broadcastNotification, getIo } from '../services/socket.service.js';
 import { computeRelationshipState } from './friends.graph.controller.js';

@@ -1,3 +1,5 @@
+// AI prompt builders for the 11 Hive AI studio modes, chat context, and idea schemas.
+
 import { callAI } from './ai.providers.js';
 
 export const CAPABILITY_CONFIGS = {

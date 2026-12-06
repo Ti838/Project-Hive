@@ -1,3 +1,5 @@
+// Admin user management: list directory, ban/unban, role updates, strikes, and session revocation.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { sanitizeSearch, normUser, broadcastAdminUpdate, logAdminAction } from './admin.shared.js';

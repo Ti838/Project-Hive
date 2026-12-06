@@ -1,3 +1,5 @@
+// Socket.IO messaging synchronization for live messages, typing, read receipts, and presence.
+
 import type { Dispatch, SetStateAction } from 'react';
 import { api } from '@/lib/api';
 import { useSocket } from '@/hooks/useSocket';

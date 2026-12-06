@@ -1,3 +1,5 @@
+// Admin content moderation: reports queue, report resolution, and post removal.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { sanitizeSearch, broadcastAdminUpdate, logAdminAction } from './admin.shared.js';

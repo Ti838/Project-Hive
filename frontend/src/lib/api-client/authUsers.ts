@@ -1,3 +1,5 @@
+// Auth and Users API client endpoints (login, register, sessions, profile, discovery, skills).
+
 import type { User, UserSession, UserSettings } from '@/types';
 import { clearTokens, getRefreshToken, request } from './client';
 

@@ -1,3 +1,5 @@
+// Ephemeral campus stories controller: create, feed list, mark viewed, and delete.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 

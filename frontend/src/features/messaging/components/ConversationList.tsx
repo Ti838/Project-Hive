@@ -1,5 +1,7 @@
 'use client';
 
+// Left sidebar conversation list with DM/squad tabs, pins, and search.
+
 import type { MouseEvent } from 'react';
 import { MessageCircle, MessageSquare, Search, Star, X } from 'lucide-react';
 import { cn } from '@/lib/utils';

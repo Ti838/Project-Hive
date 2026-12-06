@@ -1,3 +1,5 @@
+// Direct and team chat messages, reactions, conversations, and call UI types.
+
 import type { User } from './user';
 
 export interface Message {

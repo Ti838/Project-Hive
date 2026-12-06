@@ -1,3 +1,5 @@
+// User profile controller: self/peer profiles, profile edits, and social connection lists.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { computeRelationshipState, getMutualFriends } from './friends.controller.js';

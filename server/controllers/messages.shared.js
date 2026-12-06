@@ -1,3 +1,5 @@
+// Shared messaging helpers: deterministic DM room IDs and Socket.IO broadcast fanout.
+
 export function buildDirectRoomId(userA, userB) {
   return [userA, userB].sort().join('_');
 }

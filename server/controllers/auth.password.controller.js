@@ -1,3 +1,5 @@
+// Password reset flow: forgotPassword email dispatch and resetPassword token confirmation.
+
 import bcryptjs from 'bcryptjs';
 import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';

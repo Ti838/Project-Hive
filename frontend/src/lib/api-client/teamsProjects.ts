@@ -1,3 +1,5 @@
+// Teams and Projects API client endpoints (CRUD, join requests, tasks, upvotes).
+
 import type { Project, Team, TeamMember, User } from '@/types';
 import { request } from './client';
 

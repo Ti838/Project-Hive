@@ -1,5 +1,7 @@
 'use client';
 
+// People directory hook: search/filter state, pagination, recommendations, and friend requests.
+
 import { useEffect, useState, useCallback } from 'react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';

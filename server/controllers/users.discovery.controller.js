@@ -1,3 +1,5 @@
+// People discovery controller: directory filters, peer recommendations, and global search.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { computeRelationshipState, getMutualFriends } from './friends.controller.js';
 import { sanitizeSearch, toClient } from './users.shared.js';

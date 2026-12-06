@@ -1,5 +1,7 @@
 'use client';
 
+// Single conversation row showing avatar, presence dot, unread badge, and preview.
+
 import type { MouseEvent } from 'react';
 import { Pin, PinOff } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';

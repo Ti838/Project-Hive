@@ -1,3 +1,5 @@
+// Admin system telemetry: stats, flags, health checks, security posture, and break-glass controls.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { broadcastAdminUpdate, logAdminAction, FLAGS, getFlags } from './admin.shared.js';

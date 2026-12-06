@@ -1,5 +1,7 @@
 'use client';
 
+// Feed post body: text, hashtags, media gallery, link preview, and interactive poll.
+
 import { useState } from 'react';
 import { Check, CheckCircle2, Code2, Copy, Trophy, Users2 } from 'lucide-react';
 import { cn } from '@/lib/utils';

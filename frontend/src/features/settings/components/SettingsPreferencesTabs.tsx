@@ -1,5 +1,7 @@
 'use client';
 
+// Settings tabs for notification preferences, appearance/theme, and help/support shortcuts.
+
 import Link from 'next/link';
 import { Moon, Sun, Monitor, GitBranch } from 'lucide-react';
 import { HiveAIIcon } from '@/components/ai/HiveAIIcon';

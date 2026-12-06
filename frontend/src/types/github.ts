@@ -1,3 +1,5 @@
+// GitHub repository, commit, branch, pull request, issue, and AI code review types.
+
 export interface GitHubRepo {
   id: number;
   name: string;
