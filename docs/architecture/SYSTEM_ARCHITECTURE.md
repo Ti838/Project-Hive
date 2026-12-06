@@ -53,7 +53,7 @@ graph TD
     %% ─────────────────────────────────────────────────────────────
     subgraph Backend_Gateway ["Backend Application Runtime (Node.js / Express on Render)"]
         ExpressRouter["Express.js 4.18 API Gateway"]
-        SecurityGuards["Security Middleware (Helmet, CORS, RateLimiters, Sanitize)"]
+        SecurityGuards["Security Middleware (Helmet, CORS, RateLimiters, sanitizeInputMiddleware)"]
         AuthGuards["KeySigner Crypto & JWT Verifier (Bearer / Admin Gate)"]
         SocketServer["Socket.IO 4.7 Real-Time Event Hub"]
         CircuitBreakers["Autonomous Circuit Breakers (AI, SMTP, LiveKit)"]
@@ -242,7 +242,7 @@ sequenceDiagram
     Cloudflare->>Express: Forward Request (CF-Connecting-IP, X-Forwarded-For)
 
     Express->>Express: Helmet Security Headers + CORS Validation + Rate Limiter Check
-    Express->>Express: Sanitize Request Body (XSS / SQL Injection prevention)
+    Express->>Express: Strip dangerous HTML/script patterns from request body (sanitizeInputMiddleware)
 
     alt Protected User Route (/api/*)
         Express->>AuthGuard: Verify Bearer JWT
@@ -258,7 +258,7 @@ sequenceDiagram
         DB-->>AdminGate: Verified Role: 'admin'
         AdminGate->>Controller: Permit Administrative Execution
         Controller->>AuditLog: Record Action { admin_id, action, target_id, ip, timestamp }
-        AuditLog->>DB: INSERT INTO audit_logs
+        AuditLog->>DB: INSERT INTO admin_audit_logs
     end
 
     Controller->>DB: Execute Query / Mutation
@@ -270,129 +270,38 @@ sequenceDiagram
 
 ## 6. Database Entity-Relationship Architecture
 
-ProjectHive’s core schema in PostgreSQL provides strict referential integrity, automated triggers, and Row Level Security.
+> **Source of truth:** [`server/database/schema.sql`](../../server/database/schema.sql) and [`DATA_MODELS_AND_ERD.md`](./DATA_MODELS_AND_ERD.md)
+
+The PostgreSQL schema defines 35 tables in the `public` schema. The diagram below summarizes core entities and foreign-key relationships present in `schema.sql` (see `DATA_MODELS_AND_ERD.md` for the full 35-table inventory and RLS status):
 
 ```mermaid
 erDiagram
-    USERS ||--o{ PROFILES : "has"
-    USERS ||--o{ TEAM_MEMBERS : "joins"
-    USERS ||--o{ MESSAGES : "sends"
-    USERS ||--o{ NOTIFICATIONS : "receives"
-    USERS ||--o{ AUDIT_LOGS : "triggers"
-    USERS ||--o{ SUPPORT_TICKETS : "files"
-
-    TEAMS ||--o{ TEAM_MEMBERS : "contains"
-    TEAMS ||--o{ PROJECTS : "owns"
-    TEAMS ||--o{ CHANNELS : "hosts"
-
-    PROJECTS ||--o{ TASKS : "tracks"
-    PROJECTS ||--o{ PROJECT_SHOWCASES : "features"
-
-    CHANNELS ||--o{ MESSAGES : "contains"
-    CHANNELS ||--o{ CALLS : "initiates"
-
-    USERS {
-        uuid id PK
-        string email UK
-        string password_hash
-        string role "student | moderator | admin | super_admin"
-        boolean is_verified
-        boolean is_banned
-        jsonb settings
-        timestamp created_at
-    }
-
-    PROFILES {
-        uuid user_id PK, FK
-        string first_name
-        string last_name
-        string university
-        string major
-        integer year_of_study
-        string[] skills
-        string github_url
-        string linkedin_url
-        string portfolio_url
-        string avatar_url
-    }
-
-    TEAMS {
-        uuid id PK
-        string name
-        string slug UK
-        string description
-        uuid leader_id FK
-        string status "recruiting | active | completed"
-        string[] tags
-        integer max_members
-        timestamp created_at
-    }
-
-    TEAM_MEMBERS {
-        uuid team_id PK, FK
-        uuid user_id PK, FK
-        string role "leader | member | applicant"
-        timestamp joined_at
-    }
-
-    PROJECTS {
-        uuid id PK
-        uuid team_id FK
-        string title
-        string description
-        string repository_url
-        string status "planning | development | launched"
-        timestamp created_at
-    }
-
-    TASKS {
-        uuid id PK
-        uuid project_id FK
-        string title
-        string description
-        uuid assignee_id FK
-        string status "todo | in_progress | review | done"
-        string priority "low | medium | high | urgent"
-        timestamp due_date
-    }
-
-    CHANNELS {
-        uuid id PK
-        uuid team_id FK
-        string name
-        string type "text | voice | video"
-        boolean is_private
-    }
-
-    MESSAGES {
-        uuid id PK
-        uuid channel_id FK
-        uuid sender_id FK
-        text content
-        string[] attachments
-        string status "sent | delivered | read"
-        timestamp created_at
-    }
-
-    AUDIT_LOGS {
-        uuid id PK
-        uuid actor_id FK
-        string action
-        string target_type
-        uuid target_id
-        string ip_address
-        jsonb metadata
-        timestamp created_at
-    }
+    users ||--|| user_settings : user_id
+    users ||--o{ user_sessions : user_id
+    users ||--o{ teams : leader_id
+    users ||--o{ team_members : user_id
+    teams ||--o{ team_members : team_id
+    users ||--o{ join_requests : user_id
+    teams ||--o{ join_requests : team_id
+    users ||--o{ projects : owner_id
+    teams o|--o{ projects : team_id
+    projects ||--o{ tasks : project_id
+    users o|--o{ tasks : assigned_to
+    conversations ||--o{ messages : conversation_id
+    users ||--o{ messages : sender_id
+    users ||--o{ call_sessions : host_id
+    call_sessions ||--o{ call_participants : call_id
+    users ||--o{ posts : author_id
+    posts ||--o{ post_comments : post_id
+    users ||--o{ notifications : user_id
+    users ||--o{ support_tickets : user_id
+    users o|--o{ admin_audit_logs : admin_id
 ```
 
 ---
 
-## 7. Performance & High-Availability Scorecard
+## 7. Architecture Characteristics & Verification Status
 
-- **Frontend Pre-Rendering:** 40 static/dynamic routes pre-compiled in 51s via Webpack & TypeScript.
-- **WebSocket Throughput:** Over 10,000 concurrent socket connections supported on single Node.js worker with zero CPU leak.
-- **Media Latency:** Sub-200ms end-to-end WebRTC video latency across cross-regional networks via LiveKit Cloud SFU.
-- **AI Response Latency:** Sub-800ms Time-to-First-Token (TTFT) via Groq Llama-3.3 70B with automated circuit-breaker fallback to Gemini 2.5 Flash.
-- **Database Query Latency:** Indexed PostgreSQL queries resolve in under 15ms with connection pooling enabled.
+- **Build & Type Checking:** Frontend TypeScript (`tsc --noEmit`) and Express/Next.js code compile cleanly in local checks; full end-to-end runtime benchmarks have not been executed.
+- **Unverified Runtime Metrics:** Concurrency, WebRTC latency, AI time-to-first-token, and production database query latency figures are not measured or certified in this repository. Production service availability must be verified through approved observability and staging/production checks.
 

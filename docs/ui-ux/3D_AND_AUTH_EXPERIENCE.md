@@ -16,7 +16,7 @@ This document describes selected interface patterns and components in the reposi
 | **Slack** (`slack.com`) | Real-Time Collaboration | Dedicated team channel hierarchy, unread indicators, presence dots, audio message chimes | Socket.IO real-time squad chat, live audio notification engine (`soundEngine.ts`), online status dots, and haptic feedback. |
 | **LiveKit** (`livekit.io`) | Calling integration | Audio/video calling and screen-sharing concepts | LiveKit client integration; actual call quality depends on configured services and devices. |
 | **Notion** (`notion.so`) | Workspace Organization | Structured documentation, sprint PRD scaffolding, clear section dividers | HiveMind AI Studio integration for automated PRD, architecture, and sprint breakdown generation. |
-| **Stripe** (`stripe.com`) | Administrative Clarity | Data tables, audit logs, system telemetry, and granular permission controls | Dedicated SecOps Administrator Portal with database latency monitors, immutable PostgreSQL audit logs, and user moderation drawers. |
+| **Stripe** (`stripe.com`) | Administrative Clarity | Data tables, audit logs, system telemetry, and granular permission controls | Dedicated SecOps Administrator Portal with database latency monitors, PostgreSQL admin audit logs, and user moderation drawers. |
 
 ---
 
@@ -55,7 +55,7 @@ All platform branding is strictly centralized through a single configuration eng
 ### 3.2 Dynamic `<BrandLogo />` Component (`BrandLogo.tsx`)
 - Supports `full`, `mark`, `org`, and `badge` variants with responsive sizing tokens (`xs` through `xl`).
 - Includes built-in SVG geometric fallbacks if images fail to load or are temporarily unavailable.
-- Zero manually duplicated logo tags or hardcoded asset paths across any page or component.
+- Centralizes primary logo paths and organization metadata across student and admin views (isolated legacy assets/views should still be checked separately).
 
 ---
 
@@ -72,4 +72,4 @@ ProjectHive enforces strict architectural separation between the Student Applica
 - **Dedicated Terminal:** Administrative authentication is routed exclusively through `/admin/login`.
 - **Role Verification:** Protected by strict backend middleware (`adminAuth.js`) and client layout guards (`admin/layout.tsx`), permitting only accounts with verified `admin` or `super_admin` PostgreSQL roles.
 - **Student Redirection:** Non-admin visitors to `/admin/login` receive an explicit student warning banner with a one-click *"Return to Student Workspace"* action.
-- **OWASP Verification:** All 7/7 automated security suites passed, verifying Bcrypt 12 salt rounds, JWT signatures, privilege escalation barriers, and immutable audit logs.
+- **Verification Status:** 6 isolated unit tests in `server/test/unit/security.test.js` verify bcrypt cost-12 hashing, JWT expiration/tampering rejection, admin token/role middleware, and RLS activation in `schema.sql`. The integration suite (`server/integration/security-suite.js`) requires a dedicated test Supabase database and has not been executed.
