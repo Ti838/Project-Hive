@@ -9,13 +9,10 @@ import {
   Trash2,
   RefreshCw,
   GitBranch,
-  Layers,
   ChevronLeft,
   ChevronRight,
   X,
   Globe,
-  CheckCircle2,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';

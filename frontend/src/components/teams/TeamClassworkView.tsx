@@ -5,8 +5,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   GraduationCap, Calendar, CheckCircle2, Clock, ExternalLink,
-  Plus, Trash2, Edit3, AlertCircle, Award, Upload, Link2, X,
-  BookOpen, ChevronRight, Check, Sparkles
+  Plus, Trash2, Edit3, Award, Upload, Link2, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
