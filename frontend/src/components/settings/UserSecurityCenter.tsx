@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Shield,
   ShieldCheck,
   Lock,
   Smartphone,
@@ -13,14 +12,10 @@ import {
   Trash2,
   AlertTriangle,
   CheckCircle2,
-  XCircle,
   Eye,
   EyeOff,
   LogOut,
   RefreshCw,
-  Clock,
-  Sparkles,
-  Check,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';

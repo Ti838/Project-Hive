@@ -21,19 +21,19 @@ function computeFingerprint(data) {
  * Base abstract class defining the KeySigner interface.
  */
 export class BaseKeySigner {
-  signAccessToken(payload, options = {}) {
+  signAccessToken(_payload, _options = {}) {
     throw new Error('signAccessToken() must be implemented by provider');
   }
-  signRefreshToken(payload, options = {}) {
+  signRefreshToken(_payload, _options = {}) {
     throw new Error('signRefreshToken() must be implemented by provider');
   }
-  verifyToken(token, options = {}) {
+  verifyToken(_token, _options = {}) {
     throw new Error('verifyToken() must be implemented by provider');
   }
-  signLiveKitGrant(grantParams) {
+  signLiveKitGrant(_grantParams) {
     throw new Error('signLiveKitGrant() must be implemented by provider');
   }
-  verifyAdminSecret(candidateSecret) {
+  verifyAdminSecret(_candidateSecret) {
     throw new Error('verifyAdminSecret() must be implemented by provider');
   }
   getAttestationStatus() {

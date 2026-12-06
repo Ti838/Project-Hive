@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { 
-  HelpCircle, MessageSquare, PlusCircle, Search, 
-  ChevronRight, ArrowLeft, Send, Clock, CheckCircle2, 
-  AlertCircle, Shield, LifeBuoy, FileQuestion, BookOpen
+  HelpCircle, MessageSquare, Search, 
+  ChevronRight, ArrowLeft, Send, CheckCircle2, 
+  Shield, LifeBuoy, FileQuestion, BookOpen
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';

@@ -11,7 +11,7 @@
 import rateLimit from 'express-rate-limit';
 
 function standardHandler(message, windowSec = 60) {
-  return (req, res, next, options) => {
+  return (req, res, _next, _options) => {
     res.setHeader('Retry-After', windowSec);
     return res.status(429).json({
       ok: false,

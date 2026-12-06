@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, Shield, Sparkles, Globe, Terminal, MessageSquare } from 'lucide-react';
 import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
 
 export function Footer() {

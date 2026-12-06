@@ -13,8 +13,8 @@ available from this repository and the current execution environment.
 | :--- | :--- | :--- |
 | Admin token validation | Unit coverage verifies signature handling and role checks | Does not exercise a live Supabase account lookup |
 | Schema & RLS policy guards | Unit tests verify explicit RLS enablement across all 35 public tables, no hard-coded admin insert, and source-level removal of permissive `anon`/`USING (true)` client policies on `users`, `conversations`, `messages`, `call_sessions`, `call_participants`, and `friends` (mirrored in `20261206_harden_client_rls_policies.sql`) | Source-only checks; does not validate deployed Supabase policies, grants, or schema vs. controller column drift (`DATA_MODELS_AND_ERD.md`) |
-| Frontend build & lint | `npm run build` (`41/41` routes), `npx tsc --noEmit --pretty false` (0 errors), and `npm run lint` (0 errors, 234 warnings) pass | No full browser, accessibility, or end-to-end pass |
-| Backend unit suite & lint | 29/29 unit tests pass (`npm test`) across 5 suites and `npm run lint` passes (0 errors, 36 warnings) | Integration suite (`security-suite.js`) has not been run without a dedicated isolated test database |
+| Frontend build & lint | `npm run build` (`41/41` routes), `npx tsc --noEmit --pretty false` (0 errors), and `npm run lint` (0 errors, 127 warnings) pass | No full browser, accessibility, or end-to-end pass |
+| Backend unit suite & lint | 29/29 unit tests pass (`npm test`) across 5 suites and `npm run lint` passes (0 errors, 0 warnings) | Integration suite (`security-suite.js`) has not been run without a dedicated isolated test database |
 | Dependency advisories | `npm audit` reports 0 vulnerabilities for root (`54` deps), `frontend` (`536` deps), and `server` production deps (`147` deps via `--omit=dev`) | Full `server` audit reports 5 moderate dev-only advisories in ESLint's `glob`/`rimraf` chain (fixed only by breaking major upgrade to `eslint@10.16.0`, not applied) |
 | Public service probe | Prior ledger recorded frontend HTTP 200 and backend 15s timeout on 2026-12-06 | Not re-probed without approved production monitoring access; timeout is not proof of outage |
 

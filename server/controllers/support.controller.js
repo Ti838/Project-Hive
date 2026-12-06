@@ -1,7 +1,6 @@
 // Student helpline & safety report controller: support tickets, replies, and content reports.
 
 import { supabaseAdmin } from '../config/supabase.js';
-import { logSecurityEvent } from '../services/audit.service.js';
 import { getIo, broadcastNotification } from '../services/socket.service.js';
 
 /**
@@ -398,7 +397,9 @@ export async function replyAdminTicket(req, res) {
           .select()
           .single();
         broadcastNotification(io, ticket.user_id, createdNotif || notifPayload);
-      } catch (_) {}
+      } catch {
+        /* non-fatal notification */
+      }
     }
 
     res.json({ ticket: updated, message: newMessage });

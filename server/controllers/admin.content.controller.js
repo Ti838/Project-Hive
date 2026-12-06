@@ -96,7 +96,9 @@ export async function getModerationQueue(req, res, next) {
           const { data: team } = await supabaseAdmin.from('teams').select('id, name, description, category').eq('id', rep.target_id).maybeSingle();
           targetEntity = team;
         }
-      } catch (_) {}
+      } catch {
+        /* non-fatal target preview */
+      }
 
       return {
         ...rep,

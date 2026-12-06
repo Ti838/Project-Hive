@@ -69,7 +69,7 @@ export async function connectGitHub(req, res, next) {
     if (cleanUsername) updates.github = cleanUsername;
     if (token) updates.github_token = token;
 
-    const { data, error } = await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from('users')
       .update(updates)
       .eq('id', userId)
@@ -263,7 +263,7 @@ export async function getProjectHealth(req, res, next) {
  */
 export async function performAiCodeReview(req, res, next) {
   try {
-    const { title, description, patch, filename, type = 'pr' } = req.body;
+    const { title, description, patch, filename } = req.body;
 
     const systemPrompt = `You are Hive AI — ProjectHive's expert developer intelligence agent.
 Perform an in-depth, production-grade review of the provided pull request / code changes.

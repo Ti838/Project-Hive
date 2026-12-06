@@ -11,14 +11,8 @@ import {
   Kanban, 
   ArrowRight, 
   CheckCircle2, 
-  ShieldCheck, 
-  Flame, 
-  Rocket, 
   Mic, 
-  MicOff, 
-  Share2, 
-  FileCode2, 
-  ExternalLink 
+  MicOff
 } from 'lucide-react';
 
 export function Showcase() {

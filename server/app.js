@@ -2,14 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import rateLimit from 'express-rate-limit';
-import path from 'path';
 import cookieParser from 'cookie-parser';
 import crypto from 'crypto';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname  = path.dirname(__filename);
 
 import { errorHandler } from './middleware/errorHandler.js';
 import { sanitizeInputMiddleware } from './middleware/sanitize.js';
@@ -25,7 +19,7 @@ import friendsRoutes from './routes/friends.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import { adminDevRouter } from './routes/admin.routes.js';
 import { adminLogin } from './controllers/admin.auth.controller.js';
-import { getFlags, loadFlagsFromDB, createReport } from './controllers/admin.controller.js';
+import { getFlags, createReport } from './controllers/admin.controller.js';
 import { authMiddleware } from './middleware/auth.js';
 import postsRoutes from './routes/posts.routes.js';
 import storiesRoutes from './routes/stories.routes.js';
@@ -33,7 +27,7 @@ import callsRoutes from './routes/calls.routes.js';
 import githubRoutes from './routes/github.routes.js';
 import supportRoutes from './routes/support.routes.js';
 import { keySigner } from './services/crypto/keySigner.service.js';
-import { globalLimiter, authLimiter, aiLimiter, uploadLimiter } from './middleware/rateLimiter.js';
+import { globalLimiter, authLimiter, aiLimiter } from './middleware/rateLimiter.js';
 import { shutdownManager } from './utils/shutdownManager.js';
 import { cacheService } from './services/cache.service.js';
 

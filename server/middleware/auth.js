@@ -30,7 +30,9 @@ export async function authMiddleware(req, res, next) {
           if (user) {
             req.user.id = user.id;
           }
-        } catch (_) {}
+        } catch {
+          /* non-fatal admin UUID lookup */
+        }
       }
 
       next();
@@ -76,7 +78,9 @@ export async function optionalAuthMiddleware(req, res, next) {
           if (user) {
             req.user.id = user.id;
           }
-        } catch (_) {}
+        } catch {
+          /* non-fatal admin UUID lookup */
+        }
       }
     } catch (error) {
       req.user = null;

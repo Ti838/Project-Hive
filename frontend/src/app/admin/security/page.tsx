@@ -2,26 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-  Shield,
   ShieldCheck,
   ShieldAlert,
   AlertTriangle,
-  Lock,
   KeyRound,
-  Users,
   Laptop,
-  Smartphone,
-  Globe,
   Sliders,
   RefreshCw,
-  LogOut,
   Flame,
   CheckCircle2,
-  XCircle,
-  Clock,
-  Eye,
-  Activity,
-  Server,
   Terminal,
   X,
 } from 'lucide-react';
