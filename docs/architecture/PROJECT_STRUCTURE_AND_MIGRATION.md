@@ -49,9 +49,13 @@
   (`src/app/(app)/settings/page.tsx`) delegate tab/drawer views to modular
   components under `src/features/teams/components/` and
   `src/features/settings/components/`.
-- Remaining large frontend modules include landing hero, people, register,
-  and feed. Refactor them by feature with behavior validation rather than
-  rewriting the application wholesale.
+- Landing hero (`src/components/landing/Hero.tsx`) delegates its 4-stage
+  workspace preview to `src/components/landing/HeroWorkspacePreview.tsx`, and
+  registration (`src/app/register/page.tsx`) composes components under
+  `src/features/auth/components/`.
+- Remaining large frontend modules include people and feed. Refactor them by
+  feature with behavior validation rather than rewriting the application
+  wholesale.
 
 ## 2. Architecture Decisions
 
