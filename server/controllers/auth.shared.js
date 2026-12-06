@@ -4,6 +4,7 @@ import bcryptjs from 'bcryptjs';
 import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';
 import { generateTokenPair, setAuthCookies } from '../utils/jwt.utils.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 
 const SENSITIVE_AUTH_FIELDS = [
   'password_hash',
@@ -99,6 +100,8 @@ export async function upsertGoogleUser({ email, googleId, firstName, lastName, a
     err.status = 500;
     throw err;
   }
+
+  await invalidatePublicStats({ section: 'users', notifyAdmin: true });
 
   return { user: newUser, isNew: true };
 }

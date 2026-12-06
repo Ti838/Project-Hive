@@ -109,6 +109,18 @@ export async function loadFlagsFromDB() {
   }
 }
 export function getFlags() { return FLAGS; }
+export function computeSecurityPostureScore({ flags = FLAGS, bannedUsers = 0, pendingReportsCount = 0 } = {}) {
+  let score = 85;
+  if (flags.emailVerification) score += 5;
+  if (flags.rateLimitStrict) score += 5;
+  if (bannedUsers > 0) score -= Math.min(10, bannedUsers * 2);
+  if (pendingReportsCount > 5) score -= 5;
+  score = Math.max(50, Math.min(100, score));
+  return {
+    score,
+    postureStatus: score >= 90 ? 'OPTIMAL' : score >= 75 ? 'GUARDED' : 'ELEVATED RISK',
+  };
+}
 export function broadcastAdminUpdate(action, details, extra = {}) {
   try {
     const io = getIo();

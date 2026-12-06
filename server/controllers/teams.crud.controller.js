@@ -1,6 +1,7 @@
 // Teams CRUD & search controller: create, list, detail, update, delete, and memberships.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 import {
   cleanDescription,
   isTeamLeader,
@@ -52,6 +53,8 @@ export async function createTeam(req, res, next) {
 
     const { data: u } = await supabaseAdmin.from('users').select('teams_created').eq('id', userId).single();
     await supabaseAdmin.from('users').update({ teams_created: (u?.teams_created || 0) + 1 }).eq('id', userId);
+
+    await invalidatePublicStats({ section: 'teams', notifyAdmin: true });
 
     res.status(201).json({ message: 'Team created successfully', team });
   } catch (err) {
@@ -264,6 +267,7 @@ export async function deleteTeam(req, res, next) {
     }
 
     await supabaseAdmin.from('teams').delete().eq('id', teamId);
+    await invalidatePublicStats({ section: 'teams', notifyAdmin: true });
     res.json({ ok: true, message: 'Team deleted successfully' });
   } catch (err) {
     next(err);

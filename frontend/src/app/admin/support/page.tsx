@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { cn } from '@/lib/utils';
 import { BRAND_CONFIG } from '@/lib/brandConfig';
 
@@ -24,8 +25,8 @@ export default function AdminSupportCenterPage() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
 
-  const fetchTickets = async () => {
-    setIsLoading(true);
+  const fetchTickets = async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       const res = await api.support.getAdminTickets({
         status: filterStatus,
@@ -41,7 +42,7 @@ export default function AdminSupportCenterPage() {
     } catch (err) {
       console.warn('Error fetching admin tickets:', err);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
@@ -53,6 +54,15 @@ export default function AdminSupportCenterPage() {
       console.warn('Error fetching support stats:', err);
     }
   };
+
+  useSocket({
+    onAdminReload: ({ section }) => {
+      if (!section || section === 'support') {
+        fetchTickets(true);
+        fetchStats();
+      }
+    },
+  });
 
   useEffect(() => {
     fetchTickets();

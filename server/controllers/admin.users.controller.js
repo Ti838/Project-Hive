@@ -2,6 +2,7 @@
 
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 import { sanitizeSearch, normUser, broadcastAdminUpdate, logAdminAction } from './admin.shared.js';
 
 export async function getUsers(req, res, next) {
@@ -93,6 +94,7 @@ export async function deleteUser(req, res, next) {
     const email = user ? user.email : req.params.id;
 
     await supabaseAdmin.from('users').delete().eq('id', req.params.id);
+    await invalidatePublicStats({ section: 'users' });
 
     broadcastAdminUpdate('DELETE_USER', email, { admin: req.user.email });
     await logAdminAction({

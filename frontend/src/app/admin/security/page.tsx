@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { cn } from '@/lib/utils';
 
 export default function AdminSecurityPage() {
@@ -36,9 +37,9 @@ export default function AdminSecurityPage() {
   const [executingBreakGlass, setExecutingBreakGlass] = useState(false);
   const [breakGlassResult, setBreakGlassResult] = useState<string | null>(null);
 
-  const fetchPosture = async () => {
+  const fetchPosture = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
       const res = await api.admin.getSecurityPosture();
       if (res) {
@@ -55,9 +56,14 @@ export default function AdminSecurityPage() {
       console.error('Failed to load SecOps posture', err);
       setError(err?.message || 'Failed to query security metrics');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onAdminReload: () => fetchPosture(true),
+    onAdminActivity: () => fetchPosture(true),
+  });
 
   useEffect(() => {
     fetchPosture();
@@ -133,7 +139,7 @@ export default function AdminSecurityPage() {
 
         <div className="flex items-center gap-2.5">
           <button
-            onClick={fetchPosture}
+            onClick={() => fetchPosture()}
             className="px-3.5 py-2 rounded-xl bg-card hover:bg-muted border border-input text-xs font-medium text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />

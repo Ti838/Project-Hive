@@ -145,7 +145,9 @@ export async function createPost(req, res, next) {
     const result = normPost({ ...post, reactions: {}, comments_count: 0, my_reaction: null });
 
     try {
-      getIo()?.emit('post:new', { post: result, postId: result.id, authorId: req.user.id });
+      const io = getIo();
+      io?.emit('post:new', { post: result, postId: result.id, authorId: req.user.id });
+      io?.emit('admin:reload', { section: 'posts' });
     } catch { /* non-fatal socket broadcast */ }
 
     res.status(201).json({ post: result });
@@ -165,7 +167,9 @@ export async function deletePost(req, res, next) {
     await supabaseAdmin.from('posts').delete().eq('id', req.params.id);
 
     try {
-      getIo()?.emit('post:deleted', { postId: req.params.id });
+      const io = getIo();
+      io?.emit('post:deleted', { postId: req.params.id });
+      io?.emit('admin:reload', { section: 'posts' });
     } catch { /* non-fatal socket broadcast */ }
 
     res.json({ message: 'Post deleted' });

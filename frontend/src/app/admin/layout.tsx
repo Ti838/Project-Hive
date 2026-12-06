@@ -85,6 +85,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   }, [socketRef.socket]);
 
   const isLoginPage = pathname === '/admin/login';
+  const hasAdminClearance =
+    user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'moderator';
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -97,14 +99,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   // Check auth state for non-login pages
   useEffect(() => {
     if (isLoading || isLoginPage) return;
-    if (!isAuthenticated || (user?.role !== 'admin' && user?.role !== 'super_admin')) {
+    if (!isAuthenticated || !hasAdminClearance) {
       router.replace('/admin/login');
     }
-  }, [isAuthenticated, user, isLoading, isLoginPage, router]);
+  }, [isAuthenticated, hasAdminClearance, isLoading, isLoginPage, router]);
 
   // Periodic telemetry and hardware probe
   useEffect(() => {
-    if (isLoginPage || !isAuthenticated || (user?.role !== 'admin' && user?.role !== 'super_admin')) return;
+    if (isLoginPage || !isAuthenticated || !hasAdminClearance) return;
 
     // Probe unmasked hardware specs
     getExactDeviceTelemetry().then((t) => setTelemetry(t));
@@ -166,7 +168,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     );
   }
 
-  if (isLoading || !isAuthenticated || (user?.role !== 'admin' && user?.role !== 'super_admin')) {
+  if (isLoading || !isAuthenticated || !hasAdminClearance) {
     return (
       <DesktopGate>
         <div className="min-h-screen w-full flex flex-col items-center justify-center bg-background text-foreground">

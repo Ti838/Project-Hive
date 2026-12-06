@@ -43,7 +43,13 @@ export default function TeamsHubPage() {
   const initialSearch = searchParams?.get('search') || searchParams?.get('q') || '';
   const { user: currentUser } = useAuthStore();
   const { startCall: triggerLiveKitCall } = useCallStore();
-  const socket = useSocket();
+  const socket = useSocket({
+    onStatsInvalidate: ({ section }) => {
+      if (!section || section === 'teams' || section === 'all') {
+        loadData(true);
+      }
+    },
+  });
 
   // Navigation & Filter States
   const [activeTab, setActiveTab] = useState<HubTab>('squads');
@@ -81,8 +87,8 @@ export default function TeamsHubPage() {
   }, [search]);
 
   // Fetch Teams according to tab & filters
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       if (activeTab === 'mine') {
@@ -327,7 +333,7 @@ export default function TeamsHubPage() {
           <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
           <h3 className="font-bold text-foreground text-base">{error}</h3>
           <button
-            onClick={loadData}
+            onClick={() => loadData(false)}
             className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 transition-all cursor-pointer"
           >
             Retry Loading

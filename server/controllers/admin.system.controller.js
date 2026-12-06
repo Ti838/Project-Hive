@@ -1,45 +1,106 @@
 // Admin system telemetry: stats, flags, health checks, security posture, and break-glass controls.
 
 import { supabaseAdmin } from '../config/supabase.js';
-import { getIo } from '../services/socket.service.js';
-import { broadcastAdminUpdate, logAdminAction, FLAGS, getFlags, getBranding, setBranding, sanitizeBrandAssetUrl } from './admin.shared.js';
+import { getActiveUsers, getIo } from '../services/socket.service.js';
+import {
+  broadcastAdminUpdate,
+  computeSecurityPostureScore,
+  logAdminAction,
+  FLAGS,
+  getFlags,
+  getBranding,
+  setBranding,
+  sanitizeBrandAssetUrl,
+} from './admin.shared.js';
 import { uploadBase64ToStorage } from './users.shared.js';
 import { getRealClientIp, isPrivateIp } from '../utils/ipUtils.js';
 
 export async function getStats(req, res, next) {
   try {
-    const safeCount = async (table, filters = {}) => {
+    const safeCount = async (table, applyFilters) => {
       try {
         let q = supabaseAdmin.from(table).select('*', { count: 'exact', head: true });
-        for (const [key, val] of Object.entries(filters)) q = q.eq(key, val);
+        if (typeof applyFilters === 'function') {
+          q = applyFilters(q);
+        }
         const { count } = await q;
         return count || 0;
-      } catch { return 0; }
+      } catch {
+        return 0;
+      }
     };
 
-    const [users, teams, projects, messages, onlineUsers, bannedUsers, posts] = await Promise.all([
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayIso = today.toISOString();
+
+    const [
+      totalUsers,
+      verifiedUsers,
+      bannedUsers,
+      adminUsers,
+      onlineUsers,
+      newUsersToday,
+      totalTeams,
+      totalProjects,
+      totalPosts,
+      postsToday,
+      messages,
+      pendingReports,
+      totalReports,
+    ] = await Promise.all([
       safeCount('users'),
+      safeCount('users', (q) => q.eq('is_verified', true)),
+      safeCount('users', (q) => q.eq('is_banned', true)),
+      safeCount('users', (q) => q.in('role', ['admin', 'super_admin', 'moderator'])),
+      safeCount('users', (q) => q.eq('online_status', 'online')),
+      safeCount('users', (q) => q.gte('created_at', todayIso)),
       safeCount('teams'),
       safeCount('projects'),
-      safeCount('messages'),
-      safeCount('users', { online_status: 'online' }),
-      safeCount('users', { is_banned: true }),
       safeCount('posts'),
+      safeCount('posts', (q) => q.gte('created_at', todayIso)),
+      safeCount('messages'),
+      safeCount('content_reports', (q) => q.eq('status', 'pending')),
+      safeCount('content_reports'),
     ]);
 
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    let newUsersToday = 0;
-    try {
-      const { count } = await supabaseAdmin
-        .from('users').select('*', { count: 'exact', head: true })
-        .gte('created_at', today.toISOString());
-      newUsersToday = count || 0;
-    } catch {
-      /* ignore optional user count */
-    }
+    const activeSockets = getActiveUsers().length;
+    const unverifiedUsers = Math.max(0, totalUsers - verifiedUsers);
+    const securityPosture = computeSecurityPostureScore({
+      flags: FLAGS,
+      bannedUsers,
+      pendingReportsCount: pendingReports,
+    });
 
-    res.json({ users, teams, projects, totalProjects: projects, messages, onlineUsers, newUsersToday, bannedUsers, posts, flags: FLAGS });
-  } catch (err) { next(err); }
+    res.json({
+      users: {
+        total: totalUsers,
+        students: Math.max(0, totalUsers - adminUsers),
+        verified: verifiedUsers,
+        unverified: unverifiedUsers,
+        banned: bannedUsers,
+        activeToday: onlineUsers,
+      },
+      teams: { total: totalTeams },
+      projects: { total: totalProjects },
+      posts: { total: totalPosts, today: postsToday },
+      reports: { pending: pendingReports, total: totalReports },
+      totalUsers,
+      verifiedUsers,
+      unverifiedUsers,
+      bannedUsers,
+      totalTeams,
+      totalProjects,
+      messages,
+      onlineUsers,
+      newUsersToday,
+      activeSockets,
+      securityPosture,
+      flags: FLAGS,
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function getSystemFlags(req, res) {
@@ -122,16 +183,15 @@ export async function getAdminHealth(req, res, next) {
     try {
       await supabaseAdmin.from('users').select('id', { head: true, count: 'exact' }).limit(1);
       dbPing = Date.now() - dbStart;
-    } catch (e) {
+    } catch {
       dbStatus = 'degraded';
       dbPing = Date.now() - dbStart;
     }
 
-    // 2. Check LiveKit SFU Status
-    const livekitUrl = process.env.LIVEKIT_URL || 'ws://127.0.0.1:7880';
-    let livekitPing = 15; // default estimation
+    // 2. LiveKit configuration & active calls
+    const livekitUrl = process.env.LIVEKIT_URL || process.env.NEXT_PUBLIC_LIVEKIT_URL || process.env.LIVEKIT_WS_URL || '';
+    const livekitConfigured = Boolean(livekitUrl && (process.env.LIVEKIT_API_KEY || process.env.LIVEKIT_API_SECRET));
 
-    // 3. Active Calls count
     let activeCalls = 0;
     try {
       const { count } = await supabaseAdmin
@@ -143,13 +203,40 @@ export async function getAdminHealth(req, res, next) {
       /* ignore optional active calls count */
     }
 
-    // 4. Node processes & uptime
+    // 3. Socket connections, AI keys & Mail relay configuration
+    const activeConnections = getActiveUsers().length;
+    const groqConfigured = Boolean(process.env.GROQ_API_KEY);
+    const geminiConfigured = Boolean(process.env.GEMINI_API_KEY);
+    const aiOk = groqConfigured || geminiConfigured;
+    const aiLabel = groqConfigured && geminiConfigured
+      ? 'Groq + Gemini Ready'
+      : groqConfigured
+      ? 'Groq Primary Active'
+      : geminiConfigured
+      ? 'Gemini Fallback Active'
+      : 'API Keys Missing';
+
+    const gmailConfigured = Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+    const brevoConfigured = Boolean(process.env.BREVO_API_KEY || (process.env.BREVO_SMTP_KEY && process.env.BREVO_SMTP_LOGIN));
+    const mailOk = gmailConfigured || brevoConfigured;
+    const mailStatus = brevoConfigured && gmailConfigured
+      ? 'Gmail + Brevo Relay'
+      : brevoConfigured
+      ? 'Brevo Relay Active'
+      : gmailConfigured
+      ? 'Gmail SMTP Active'
+      : 'Console Fallback';
+
     const uptimeSec = Math.floor(process.uptime());
     const memUsage = process.memoryUsage();
 
     res.json({
+      status: dbStatus === 'healthy' ? 'healthy' : 'degraded',
       timestamp: new Date().toISOString(),
       uptimeSeconds: uptimeSec,
+      database: { status: dbStatus, latencyMs: dbPing },
+      sockets: { activeConnections },
+      server: { uptime: uptimeSec, memoryUsage: memUsage },
       memory: {
         rssMb: Math.round(memUsage.rss / 1024 / 1024),
         heapUsedMb: Math.round(memUsage.heapUsed / 1024 / 1024),
@@ -157,41 +244,42 @@ export async function getAdminHealth(req, res, next) {
       services: [
         {
           name: 'Supabase PostgreSQL Cluster',
-          status: dbStatus === 'healthy' ? 'Healthy · 100% SLA' : 'Degraded',
+          status: dbStatus === 'healthy' ? `Latency: ${dbPing}ms` : `Degraded (${dbPing}ms)`,
           ping: `${dbPing}ms`,
           ok: dbStatus === 'healthy',
+          badge: dbStatus === 'healthy' ? 'HEALTHY' : 'DEGRADED',
         },
         {
           name: 'Socket.IO Real-time WebSocket',
-          status: 'Connected · Gateway Up',
-          ping: '4ms',
+          status: `${activeConnections} Active Connection${activeConnections === 1 ? '' : 's'}`,
+          ping: 'Live',
           ok: true,
+          badge: 'CONNECTED',
         },
         {
           name: 'Self-Hosted LiveKit SFU Engine',
-          status: `Active · ${activeCalls} Live Calls`,
-          ping: `${livekitPing}ms`,
-          ok: true,
+          status: livekitConfigured
+            ? `${activeCalls} Live Call${activeCalls === 1 ? '' : 's'}`
+            : 'SFU URL / Keys Unset',
+          ping: livekitConfigured ? `${activeCalls} active` : 'Standby',
+          ok: livekitConfigured,
+          badge: livekitConfigured ? 'ACTIVE' : 'STANDBY',
           activeCalls,
-          url: livekitUrl,
+          url: livekitUrl || null,
         },
         {
-          name: 'Groq Llama-3.3-70B API Engine',
-          status: process.env.GROQ_API_KEY ? 'Operational · Primary' : 'Standby / Unset',
-          ping: '85ms',
-          ok: Boolean(process.env.GROQ_API_KEY),
+          name: 'Groq / Gemini AI Cascade',
+          status: aiLabel,
+          ping: aiOk ? 'Ready' : 'Offline',
+          ok: aiOk,
+          badge: aiOk ? 'ONLINE' : 'OFFLINE',
         },
         {
-          name: 'Google Gemini 2.5 Flash Fallback',
-          status: process.env.GEMINI_API_KEY ? 'Operational · Standby' : 'Disabled',
-          ping: '110ms',
-          ok: Boolean(process.env.GEMINI_API_KEY),
-        },
-        {
-          name: 'Brevo SMTP Email Dispatcher',
-          status: process.env.BREVO_API_KEY ? 'Operational' : 'Disabled',
-          ping: '42ms',
-          ok: Boolean(process.env.BREVO_API_KEY),
+          name: 'Brevo / SMTP Mail Relay',
+          status: mailStatus,
+          ping: mailOk ? 'Verified' : 'Fallback',
+          ok: mailOk,
+          badge: mailOk ? 'SECURE' : 'FALLBACK',
         },
       ],
     });
@@ -308,16 +396,15 @@ export async function getSecurityPosture(req, res, next) {
     const flags = getFlags();
 
     // Compute zero-trust security posture score (0 - 100)
-    let score = 85;
-    if (flags.emailVerification) score += 5;
-    if (flags.rateLimitStrict) score += 5;
-    if (bannedUsers > 0) score -= Math.min(10, bannedUsers * 2);
-    if (pendingReportsCount > 5) score -= 5;
-    score = Math.max(50, Math.min(100, score));
+    const { score, postureStatus } = computeSecurityPostureScore({
+      flags,
+      bannedUsers: bannedUsers || 0,
+      pendingReportsCount: pendingReportsCount || 0,
+    });
 
     res.json({
       score,
-      postureStatus: score >= 90 ? 'OPTIMAL' : score >= 75 ? 'GUARDED' : 'ELEVATED RISK',
+      postureStatus,
       kpis: {
         totalUsers: totalUsers || 0,
         verifiedUsers: verifiedUsers || 0,

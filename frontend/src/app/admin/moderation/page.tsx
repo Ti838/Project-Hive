@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { ContentReport } from '@/types';
 import { cn } from '@/lib/utils';
 import { ReportResolutionModal } from '@/components/admin';
@@ -31,9 +32,9 @@ export default function AdminModerationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const fetchReports = async () => {
+  const fetchReports = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await api.admin.getReports({
         status: statusFilter || undefined,
         target_type: typeFilter || undefined,
@@ -45,9 +46,17 @@ export default function AdminModerationPage() {
     } catch (err) {
       console.error('Failed to load moderation reports', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onAdminReload: ({ section }) => {
+      if (!section || section === 'reports' || section === 'moderation' || section === 'posts') {
+        fetchReports(true);
+      }
+    },
+  });
 
   useEffect(() => {
     fetchReports();
@@ -159,7 +168,7 @@ export default function AdminModerationPage() {
           </select>
 
           <button
-            onClick={fetchReports}
+            onClick={() => fetchReports()}
             className="p-2 rounded-xl bg-card hover:bg-muted text-foreground border border-input transition-colors cursor-pointer"
             title="Refresh Queue"
           >

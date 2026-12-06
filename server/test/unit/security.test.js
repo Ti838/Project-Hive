@@ -18,7 +18,7 @@ const [
   { generateAccessToken, verifyAccessToken },
   { requireAdminToken },
   { hasAdminRole },
-  { normalizeBranding, sanitizeBrandAssetUrl },
+  { normalizeBranding, sanitizeBrandAssetUrl, computeSecurityPostureScore },
   { isRestrictedAdminAccount },
 ] = await Promise.all([
   import('../../utils/jwt.utils.js'),
@@ -27,6 +27,9 @@ const [
   import('../../controllers/admin.shared.js'),
   import('../../controllers/auth.shared.js'),
 ]);
+
+const { cacheService } = await import('../../services/cache.service.js');
+const { invalidatePublicStats } = await import('../../services/stats.service.js');
 
 function createResponse() {
   return {
@@ -205,4 +208,37 @@ test('isRestrictedAdminAccount isolates admin roles and configured ADMIN_EMAIL f
     if (prevAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
     else process.env.ADMIN_EMAIL = prevAdminEmail;
   }
+});
+
+test('computeSecurityPostureScore reflects flags, banned users, and pending reports dynamically', () => {
+  const baseline = computeSecurityPostureScore({
+    flags: { emailVerification: false, rateLimitStrict: false },
+    bannedUsers: 0,
+    pendingReportsCount: 0,
+  });
+  assert.equal(baseline.score, 85);
+  assert.equal(baseline.postureStatus, 'GUARDED');
+
+  const hardened = computeSecurityPostureScore({
+    flags: { emailVerification: true, rateLimitStrict: true },
+    bannedUsers: 0,
+    pendingReportsCount: 0,
+  });
+  assert.equal(hardened.score, 95);
+  assert.equal(hardened.postureStatus, 'OPTIMAL');
+
+  const penalized = computeSecurityPostureScore({
+    flags: { emailVerification: false, rateLimitStrict: false },
+    bannedUsers: 3,
+    pendingReportsCount: 8,
+  });
+  assert.equal(penalized.score, 74);
+  assert.equal(penalized.postureStatus, 'ELEVATED RISK');
+});
+
+test('invalidatePublicStats evicts cached public stats immediately', async () => {
+  await cacheService.set('stats:public', { ok: true, users: 1 }, 60);
+  assert.ok(await cacheService.get('stats:public'));
+  await invalidatePublicStats({ section: 'users' });
+  assert.equal(await cacheService.get('stats:public'), null);
 });

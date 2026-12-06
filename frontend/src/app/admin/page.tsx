@@ -23,6 +23,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { AdminStats, AdminHealth, AdminAuditLog } from '@/types';
 import { cn } from '@/lib/utils';
 
@@ -290,21 +291,29 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [health, setHealth] = useState<AdminHealth | null>(null);
   const [recentLogs, setRecentLogs] = useState<AdminAuditLog[]>([]);
+  const [liveSocketCount, setLiveSocketCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState<string>('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (silent = false) => {
     try {
-      setIsRefreshing(true);
+      if (!silent) setIsRefreshing(true);
       const [statsRes, healthRes, logsRes] = await Promise.allSettled([
         api.admin.getStats(),
         api.admin.getHealth(),
         api.admin.getAuditLogs({ page: 1, limit: 6 }),
       ]);
 
-      if (statsRes.status === 'fulfilled') setStats(statsRes.value);
-      if (healthRes.status === 'fulfilled') setHealth(healthRes.value);
+      if (statsRes.status === 'fulfilled' && statsRes.value?.ok !== false) {
+        setStats(statsRes.value);
+        if (typeof statsRes.value?.activeSockets === 'number') {
+          setLiveSocketCount(statsRes.value.activeSockets);
+        }
+      }
+      if (healthRes.status === 'fulfilled' && healthRes.value?.ok !== false) {
+        setHealth(healthRes.value);
+      }
       if (logsRes.status === 'fulfilled' && logsRes.value?.logs) {
         setRecentLogs(logsRes.value.logs);
       }
@@ -313,30 +322,52 @@ export default function AdminDashboardPage() {
       console.error('Failed to load admin telemetry', err);
     } finally {
       setLoading(false);
-      setIsRefreshing(false);
+      if (!silent) setIsRefreshing(false);
     }
   };
 
+  useSocket({
+    onAdminReload: () => {
+      fetchDashboardData(true);
+    },
+    onAdminActivity: () => {
+      fetchDashboardData(true);
+    },
+    onAdminPresence: ({ activeSockets: count }) => {
+      setLiveSocketCount(count);
+    },
+  });
+
   useEffect(() => {
     fetchDashboardData();
-    const interval = setInterval(fetchDashboardData, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => fetchDashboardData(true), 30000);
+    const onFocus = () => fetchDashboardData(true);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
-  const totalUsers = stats?.users?.total ?? (stats as any)?.totalUsers ?? 0;
-  const verifiedUsers = (stats as any)?.verifiedUsers ?? stats?.users?.students ?? totalUsers;
-  const unverifiedUsers = (stats as any)?.unverifiedUsers ?? 0;
-  const bannedUsers = stats?.users?.banned ?? (stats as any)?.bannedUsers ?? 0;
-  const totalTeams = stats?.teams?.total ?? (stats as any)?.totalTeams ?? 0;
-  const pendingReports = stats?.reports?.pending ?? (stats as any)?.pendingReports ?? 0;
-  const activeSockets = stats?.activeSockets ?? health?.sockets?.activeConnections ?? 0;
+  const totalUsers = stats?.users?.total ?? stats?.totalUsers ?? 0;
+  const verifiedUsers = stats?.users?.verified ?? stats?.verifiedUsers ?? stats?.users?.students ?? 0;
+  const unverifiedUsers = stats?.users?.unverified ?? stats?.unverifiedUsers ?? Math.max(0, totalUsers - verifiedUsers);
+  const bannedUsers = stats?.users?.banned ?? stats?.bannedUsers ?? 0;
+  const totalTeams = stats?.teams?.total ?? stats?.totalTeams ?? 0;
+  const pendingReports = stats?.reports?.pending ?? 0;
+  const activeSockets = liveSocketCount ?? stats?.activeSockets ?? health?.sockets?.activeConnections ?? 0;
+  const secOpsScore = stats?.securityPosture?.score;
 
-  const dbPing =
-    health?.services?.find((s: any) =>
-      s.name?.includes('PostgreSQL') || s.name?.includes('Supabase')
-    )?.ping || '12ms';
+  const findService = (matcher: string) =>
+    health?.services?.find((s) => s.name?.toLowerCase().includes(matcher.toLowerCase()));
 
-  const dbLatencyMs = health?.database?.latencyMs ?? parseInt(dbPing, 10) ?? 12;
+  const dbService = findService('PostgreSQL') || findService('Supabase');
+  const livekitService = findService('LiveKit');
+  const aiService = findService('Groq') || findService('Gemini');
+  const mailService = findService('Brevo') || findService('Mail') || findService('SMTP');
+
+  const getBadgeTone = (ok: boolean | undefined, healthyTone: string, degradedTone = 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400') =>
+    ok === false ? degradedTone : healthyTone;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -362,7 +393,7 @@ export default function AdminDashboardPage() {
           )}
           <button
             type="button"
-            onClick={fetchDashboardData}
+            onClick={() => fetchDashboardData(false)}
             disabled={isRefreshing}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs transition-colors shadow-xs cursor-pointer"
           >
@@ -432,9 +463,9 @@ export default function AdminDashboardPage() {
             label="PostgreSQL / Supabase"
             sublabel="Primary persistence cluster"
             icon={Database}
-            status={`Latency: ${dbLatencyMs}ms`}
-            badge="HEALTHY"
-            badgeColor="bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+            status={dbService?.status || (typeof health?.database?.latencyMs === 'number' ? `Latency: ${health.database.latencyMs}ms` : 'Checking...')}
+            badge={dbService?.badge || (health?.database?.status === 'degraded' ? 'DEGRADED' : 'HEALTHY')}
+            badgeColor={getBadgeTone(dbService?.ok ?? health?.database?.status !== 'degraded', 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400', 'bg-rose-500/10 border-rose-500/20 text-rose-500')}
             loading={loading}
           />
 
@@ -442,9 +473,9 @@ export default function AdminDashboardPage() {
             label="LiveKit SFU WebRTC"
             sublabel="Audio/Video media pipeline"
             icon={Zap}
-            status="Adaptive Simulcast"
-            badge="ACTIVE"
-            badgeColor="bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
+            status={livekitService?.status || 'Checking...'}
+            badge={livekitService?.badge || (livekitService?.ok === false ? 'STANDBY' : 'ACTIVE')}
+            badgeColor={getBadgeTone(livekitService?.ok, 'bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400')}
             loading={loading}
           />
 
@@ -452,19 +483,19 @@ export default function AdminDashboardPage() {
             label="Groq / Gemini AI Cascade"
             sublabel="Multimodal intelligence"
             icon={Activity}
-            status="Llama 3.3 70B @ 300 tps"
-            badge="ONLINE"
-            badgeColor="bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+            status={aiService?.status || 'Checking...'}
+            badge={aiService?.badge || (aiService?.ok === false ? 'OFFLINE' : 'ONLINE')}
+            badgeColor={getBadgeTone(aiService?.ok, 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400', 'bg-rose-500/10 border-rose-500/20 text-rose-500')}
             loading={loading}
           />
 
           <HealthNode
-            label="Brevo SMTP Mail Relay"
+            label="Brevo / SMTP Mail Relay"
             sublabel="Transactional deliveries"
             icon={Server}
-            status="Authenticated Relay"
-            badge="SECURE"
-            badgeColor="bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+            status={mailService?.status || 'Checking...'}
+            badge={mailService?.badge || (mailService?.ok === false ? 'FALLBACK' : 'SECURE')}
+            badgeColor={getBadgeTone(mailService?.ok, 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400')}
             loading={loading}
           />
         </div>
@@ -515,7 +546,7 @@ export default function AdminDashboardPage() {
             icon={Shield}
             label="SecOps Posture & Kill-Switch"
             desc="Evaluate NIST compliance, configure MFA policies, and trigger emergency break-glass."
-            badge="SecOps 94"
+            badge={typeof secOpsScore === 'number' ? `SecOps ${secOpsScore}` : 'SecOps --'}
             badgeColor="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
           />
 

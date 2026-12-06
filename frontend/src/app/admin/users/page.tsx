@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { User, UserStrike } from '@/types';
 import { UserStrikesModal } from '@/components/admin/UserStrikesModal';
 import { UserInspectionDrawer } from '@/components/admin/UserInspectionDrawer';
@@ -61,9 +62,9 @@ export default function AdminUsersPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchUsers = async () => {
+  const fetchUsers = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await api.admin.getUsers({
         search: debouncedSearch || undefined,
         role: roleFilter || undefined,
@@ -78,9 +79,15 @@ export default function AdminUsersPage() {
     } catch (err) {
       console.error('Failed to fetch users', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onAdminReload: ({ section }) => {
+      if (!section || section === 'users') fetchUsers(true);
+    },
+  });
 
   useEffect(() => {
     fetchUsers();

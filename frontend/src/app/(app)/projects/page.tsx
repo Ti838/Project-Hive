@@ -5,6 +5,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { FolderKanban, Plus, Search, Sparkles, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { useAuthStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { ProjectShowcaseCard } from '@/features/projects/components/ProjectShowcaseCard';
@@ -57,8 +58,8 @@ export default function ProjectsPage() {
     thumbnail: '',
   });
 
-  const fetchProjects = async (cat = selectedCategory) => {
-    setLoading(true);
+  const fetchProjects = async (cat = selectedCategory, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const filters: Record<string, string> = {};
       if (cat === 'trending') {
@@ -73,9 +74,17 @@ export default function ProjectsPage() {
     } catch (err) {
       console.error('Failed to load projects', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onStatsInvalidate: ({ section }) => {
+      if (!section || section === 'projects' || section === 'all') {
+        fetchProjects(selectedCategory, true);
+      }
+    },
+  });
 
   useEffect(() => {
     fetchProjects(selectedCategory);
