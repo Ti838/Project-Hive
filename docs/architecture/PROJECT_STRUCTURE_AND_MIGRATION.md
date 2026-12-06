@@ -21,8 +21,12 @@
 - The admin HTTP handlers are split across domain-specific controller modules;
   `admin.controller.js` remains a compatibility re-export boundary for existing
   route and application imports.
+- The user HTTP handlers are split across `users.profile.controller.js`,
+  `users.discovery.controller.js`, `users.skills.controller.js`,
+  `users.account.controller.js`, and `users.shared.js`, with
+  `users.controller.js` preserved as a compatibility re-export facade.
 - Other large modules remain, including team detail, settings, API client,
-  landing hero, and several backend controllers. Refactor them by feature with
+  landing hero, and other backend controllers. Refactor them by feature with
   behavior validation rather than rewriting the application wholesale.
 
 ## 2. Architecture Decisions
