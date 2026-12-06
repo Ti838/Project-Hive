@@ -4,15 +4,22 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { cacheService } from '../services/cache.service.js';
 import { invalidatePublicStats } from '../services/stats.service.js';
-import { broadcastAdminUpdate, logAdminAction } from './admin.shared.js';
+import { broadcastAdminUpdate, logAdminAction, sanitizeSearch } from './admin.shared.js';
 
 export async function getTeams(req, res, next) {
   try {
-    const { skip = 0, limit = 200 } = req.query;
-    const { data: teams, error, count } = await supabaseAdmin
+    const limitNum = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 200));
+    const offset = req.query.offset !== undefined
+      ? Math.max(0, parseInt(req.query.offset, 10) || 0)
+      : Math.max(0, parseInt(req.query.skip, 10) || 0);
+    const s = sanitizeSearch(req.query.search || '');
+
+    let q = supabaseAdmin
       .from('teams')
-      .select('id, name, description, category, is_open, max_size, leader_id, created_at, team_members(user_id)', { count: 'exact' })
-      .range(+skip, +skip + +limit - 1).order('created_at', { ascending: false });
+      .select('id, name, description, category, is_open, max_size, leader_id, created_at, team_members(user_id)', { count: 'exact' });
+    if (s) q = q.or(`name.ilike.%${s}%,description.ilike.%${s}%,category.ilike.%${s}%`);
+
+    const { data: teams, error, count } = await q.range(offset, offset + limitNum - 1).order('created_at', { ascending: false });
     if (error) throw error;
     // Normalize for frontend
     const normalized = (teams || []).map(t => ({
@@ -53,19 +60,24 @@ export async function deleteTeam(req, res, next) {
 
 export async function getProjects(req, res, next) {
   try {
-    const { skip = 0, limit = 200 } = req.query;
+    const limitNum = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 200));
+    const offset = req.query.offset !== undefined
+      ? Math.max(0, parseInt(req.query.offset, 10) || 0)
+      : Math.max(0, parseInt(req.query.skip, 10) || 0);
+    const s = sanitizeSearch(req.query.search || '');
+
+    const buildQuery = (columns) => {
+      let q = supabaseAdmin.from('projects').select(columns, { count: 'exact' });
+      if (s) q = q.or(`title.ilike.%${s}%,description.ilike.%${s}%,category.ilike.%${s}%`);
+      return q.range(offset, offset + limitNum - 1).order('created_at', { ascending: false });
+    };
+
     // Try with is_featured first, fall back without if column doesn't exist
-    let result = await supabaseAdmin
-      .from('projects')
-      .select('id, title, description, category, status, is_featured, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)', { count: 'exact' })
-      .range(+skip, +skip + +limit - 1).order('created_at', { ascending: false });
+    let result = await buildQuery('id, title, description, category, status, is_featured, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
 
     if (result.error && result.error.message?.includes('is_featured')) {
       // Column doesn't exist yet — query without it
-      result = await supabaseAdmin
-        .from('projects')
-        .select('id, title, description, category, status, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)', { count: 'exact' })
-        .range(+skip, +skip + +limit - 1).order('created_at', { ascending: false });
+      result = await buildQuery('id, title, description, category, status, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
     }
     if (result.error) throw result.error;
     res.json({ projects: result.data || [], total: result.count || 0 });

@@ -7,19 +7,47 @@ import { sanitizeSearch, normUser, broadcastAdminUpdate, logAdminAction } from '
 
 export async function getUsers(req, res, next) {
   try {
-    const { skip = 0, limit = 200, search = '' } = req.query;
-    let q = supabaseAdmin.from('users')
-      .select('id,first_name,last_name,email,university,role,is_verified,is_banned,avatar,avatar_color,last_login_ip,last_login_country,last_login_city,last_login_device_model,last_login_os,last_login_browser,last_login_at,created_at', { count: 'exact' });
-    const s = sanitizeSearch(search);
-    if (s) q = q.or(`first_name.ilike.%${s}%,last_name.ilike.%${s}%,email.ilike.%${s}%`);
-    let { data: users, error, count } = await q.range(+skip, +skip + +limit - 1).order('created_at', { ascending: false });
+    const limitNum = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 200));
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const offset = req.query.skip !== undefined ? Math.max(0, parseInt(req.query.skip, 10) || 0) : (pageNum - 1) * limitNum;
+    const s = sanitizeSearch(req.query.search || '');
+    const roleFilter = String(req.query.role || '').toLowerCase().trim();
+    const statusFilter = String(req.query.status || '').toLowerCase().trim();
 
-    // Fallback if hardware columns not yet migrated
+    const applyFilters = (q) => {
+      if (s) {
+        q = q.or(`first_name.ilike.%${s}%,last_name.ilike.%${s}%,email.ilike.%${s}%,university.ilike.%${s}%,major.ilike.%${s}%`);
+      }
+      if (roleFilter === 'student' || roleFilter === 'user') {
+        q = q.eq('role', 'user');
+      } else if (roleFilter === 'admin') {
+        q = q.in('role', ['admin', 'super_admin', 'moderator']);
+      } else if (roleFilter && ['moderator', 'super_admin'].includes(roleFilter)) {
+        q = q.eq('role', roleFilter);
+      }
+      if (statusFilter === 'active') {
+        q = q.eq('is_banned', false);
+      } else if (statusFilter === 'banned') {
+        q = q.eq('is_banned', true);
+      }
+      return q;
+    };
+
+    let q = applyFilters(
+      supabaseAdmin
+        .from('users')
+        .select('id,first_name,last_name,email,university,major,role,is_verified,is_banned,avatar,avatar_color,last_login_ip,last_login_country,last_login_city,last_login_device_model,last_login_os,last_login_browser,last_login_at,created_at', { count: 'exact' })
+    );
+    let { data: users, error, count } = await q.range(offset, offset + limitNum - 1).order('created_at', { ascending: false });
+
+    // Fallback if optional telemetry columns not yet migrated
     if (error && error.message?.includes('column')) {
-      const fallbackQ = supabaseAdmin.from('users')
-        .select('id,first_name,last_name,email,university,role,is_verified,is_banned,avatar,avatar_color,created_at', { count: 'exact' });
-      if (s) fallbackQ.or(`first_name.ilike.%${s}%,last_name.ilike.%${s}%,email.ilike.%${s}%`);
-      const fallbackRes = await fallbackQ.range(+skip, +skip + +limit - 1).order('created_at', { ascending: false });
+      const fallbackQ = applyFilters(
+        supabaseAdmin
+          .from('users')
+          .select('id,first_name,last_name,email,university,major,role,is_verified,is_banned,avatar,avatar_color,created_at', { count: 'exact' })
+      );
+      const fallbackRes = await fallbackQ.range(offset, offset + limitNum - 1).order('created_at', { ascending: false });
       if (fallbackRes.error) throw fallbackRes.error;
       users = fallbackRes.data;
       count = fallbackRes.count;
@@ -27,8 +55,15 @@ export async function getUsers(req, res, next) {
       throw error;
     }
 
-    res.json({ users: (users || []).map(normUser), total: count || 0 });
-  } catch (err) { next(err); }
+    res.json({
+      users: (users || []).map(normUser),
+      total: count || 0,
+      page: pageNum,
+      limit: limitNum,
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function banUser(req, res, next) {
@@ -63,8 +98,11 @@ export async function banUser(req, res, next) {
 
 export async function changeRole(req, res, next) {
   try {
-    const { role } = req.body;
-    if (!['user', 'student', 'admin'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
+    const requestedRole = String(req.body.role || '').toLowerCase().trim();
+    const role = requestedRole === 'student' ? 'user' : requestedRole;
+    if (!['user', 'moderator', 'admin', 'super_admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' });
+    }
     const { data: user, error } = await supabaseAdmin
       .from('users').update({ role }).eq('id', req.params.id)
       .select('id,first_name,last_name,email,role').single();
@@ -147,7 +185,7 @@ export async function issueStrike(req, res, next) {
       .from('user_strikes')
       .insert({
         user_id: userId,
-        issued_by: req.user.id,
+        issued_by: req.user.id && req.user.id !== 'admin' ? req.user.id : null,
         reason,
         severity,
       })

@@ -61,7 +61,7 @@ export async function deleteAdminPost(req, res, next) {
 
 export async function getModerationQueue(req, res, next) {
   try {
-    const { status = 'pending', skip = 0, limit = 50 } = req.query;
+    const { status = 'pending', target_type = '', skip = 0, limit = 50 } = req.query;
     let q = supabaseAdmin
       .from('content_reports')
       .select(`
@@ -69,8 +69,11 @@ export async function getModerationQueue(req, res, next) {
         reporter:reporter_id(id, first_name, last_name, email, avatar, avatar_color)
       `, { count: 'exact' });
 
-    if (status !== 'all') {
+    if (status && status !== 'all') {
       q = q.eq('status', status);
+    }
+    if (target_type && target_type !== 'all') {
+      q = q.eq('target_type', target_type);
     }
 
     const { data: reports, error, count } = await q
@@ -132,7 +135,7 @@ export async function resolveReport(req, res, next) {
       .update({
         status,
         resolution_notes: resolutionNotes,
-        resolved_by: req.user.id,
+        resolved_by: req.user.id && req.user.id !== 'admin' ? req.user.id : null,
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)

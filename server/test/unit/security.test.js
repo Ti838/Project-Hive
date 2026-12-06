@@ -17,7 +17,7 @@ delete process.env.ENCLAVE_RPC_URL;
 const [
   { generateAccessToken, verifyAccessToken },
   { requireAdminToken },
-  { hasAdminRole },
+  { hasAdminRole, adminAuthMiddleware },
   { normalizeBranding, sanitizeBrandAssetUrl, computeSecurityPostureScore },
   { isRestrictedAdminAccount },
 ] = await Promise.all([
@@ -104,7 +104,51 @@ test('admin token middleware verifies tokens through the configured key signer',
 test('database-backed admin authorization accepts only configured admin roles', () => {
   assert.equal(hasAdminRole('admin'), true);
   assert.equal(hasAdminRole('super_admin'), true);
+  assert.equal(hasAdminRole('moderator'), true);
   assert.equal(hasAdminRole('student'), false);
+  assert.equal(hasAdminRole('user'), false);
+});
+
+test('adminAuthMiddleware allows verified root .env admin tokens and blocks forged admin tokens', async () => {
+  const prevAdminEmail = process.env.ADMIN_EMAIL;
+  process.env.ADMIN_EMAIL = 'root-admin@projecthive.edu';
+  try {
+    const validToken = jwt.sign(
+      { id: 'admin', email: 'root-admin@projecthive.edu', role: 'admin', type: 'admin_access' },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+    const req = { headers: { authorization: `Bearer ${validToken}` } };
+    const res = createResponse();
+    let nextCalled = false;
+
+    await adminAuthMiddleware(req, res, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, true);
+    assert.equal(req.user.email, 'root-admin@projecthive.edu');
+    assert.equal(req.user.role, 'admin');
+
+    const forgedToken = jwt.sign(
+      { id: 'admin', email: 'attacker@example.com', role: 'admin', type: 'admin_access' },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+    const forgedReq = { headers: { authorization: `Bearer ${forgedToken}` } };
+    const forgedRes = createResponse();
+    let forgedNextCalled = false;
+
+    await adminAuthMiddleware(forgedReq, forgedRes, () => {
+      forgedNextCalled = true;
+    });
+
+    assert.equal(forgedNextCalled, false);
+    assert.equal(forgedRes.statusCode, 403);
+  } finally {
+    if (prevAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = prevAdminEmail;
+  }
 });
 
 test('every public table in the schema explicitly enables row-level security', () => {
