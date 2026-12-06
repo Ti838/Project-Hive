@@ -30,7 +30,7 @@ ProjectHive provides a unified, production-grade collaboration experience ground
 ### 2.1 Interactive 4-Mode Workspace Preview (`Hero.tsx`)
 - **Squad Hub:** Live capstone roster (BUET CSE 499 Autonomous Drone AI), active members, role tags, and an interactive recruitment modal.
 - **Sprint Kanban:** Live sprint task board with story points, priority badges, and toggleable checkboxes.
-- **LiveKit SFU Stage:** 4K WebRTC video stage with active-speaker glowing borders, audio meters, Gazebo simulation screen share, and call controls.
+- **Video calling UI:** LiveKit integration surfaces with call controls; supported resolution and runtime quality depend on service and device configuration.
 - **HiveMind AI Copilot:** Technical PRD & Architecture Copilot with contextual action pills.
 
 ### 2.2 Centralized Brand Engine & Dynamic Logo Tokens (`brandConfig.ts` & `BrandLogo.tsx`)

@@ -2,7 +2,6 @@
 // Industrial-level: Admin credentials live ONLY in .env, not in the DB.
 // Regular users can NEVER log in through this endpoint.
 // Admin does NOT need a user account — fully independent auth system.
-import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { keySigner } from '../services/crypto/keySigner.service.js';
 
@@ -124,11 +123,9 @@ export function requireAdminToken(req, res, next) {
   } else if (req.cookies && req.cookies.accessToken) {
     token = req.cookies.accessToken;
   }
-
   if (!token) return res.status(401).json({ error: 'Admin token required.' });
   try {
-    const secret  = getJwtSecret();
-    const decoded = jwt.verify(token, secret);
+    const decoded = keySigner.verifyToken(token);
     if (decoded.role !== 'admin') {
       return res.status(403).json({ error: 'Admin access required.' });
     }

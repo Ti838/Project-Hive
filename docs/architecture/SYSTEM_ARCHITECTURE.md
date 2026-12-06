@@ -1,6 +1,6 @@
 # ProjectHive 🐝 — Master System Architecture & Technical Specifications
 
-> **Classification:** Production Architecture Blueprint & Engineering Reference  
+> **Status:** Repository architecture overview; production configuration has not been independently verified.
 > **Target Environment:** University Campus Collaboration, Team Incubation & Hackathon Operating System  
 > **Core Stack:** Next.js 16 App Router · React 19 · Node.js/Express 4.18 · Supabase PostgreSQL · LiveKit Cloud SFU · HiveMind AI Cascade  
 
@@ -8,7 +8,7 @@
 
 ## 1. Master System Topology & Infrastructure Blueprint
 
-ProjectHive operates on a modern micro-edge architecture designed for sub-millisecond client hydration, low-latency WebSocket event distribution, enterprise-grade WebRTC media routing, and zero-downtime AI cascade failover.
+ProjectHive is structured as a Next.js web client, an Express API with Socket.IO, and Supabase persistence. Optional provider integrations are configured separately. This diagram describes intended integration points, not measured performance, provider availability, or production topology.
 
 ```mermaid
 graph TD
@@ -129,7 +129,7 @@ graph TD
 
 ## 2. Interactive Workspace Architecture & Zero-Hardcoded Brand System
 
-ProjectHive provides a unified, production-grade collaboration experience inspired by Linear, Slack, LiveKit, and Notion. The interface strictly decouples brand presentation through a centralized single source of truth, ensuring white-label reconfigurability without hardcoded assets.
+The interface includes collaboration and branding features inspired by common workspace products. The diagram summarizes selected frontend components; it does not certify complete feature behavior or prove every view uses the shared branding configuration.
 
 ```mermaid
 flowchart TD
@@ -137,7 +137,7 @@ flowchart TD
         WorkspaceStage["Dynamic 4-Mode Interactive Canvas"]
         SquadHub["Squad Hub: Live Capstone Roster (BUET CSE 499) & Recruitment Drawer"]
         KanbanBoard["Sprint Kanban: Interactive Story Points, Priorities & Task Toggles"]
-        LiveKitStage["LiveKit SFU 4K Stage: Dynamic Waveform Meters & Gazebo Screen Share"]
+        LiveKitStage["LiveKit calling UI and screen-share integration"]
         HiveMindStudio["HiveMind AI Copilot: PRD & Architecture Spec Generator"]
 
         WorkspaceStage --> SquadHub
@@ -163,7 +163,7 @@ flowchart TD
 
 ## 3. Theme & Appearance Auto-Sync Subsystem
 
-ProjectHive guarantees complete visual comfort across all operating systems without any screen flicker or Flash of Unstyled Content (FOUC).
+The application includes theme initialization and a theme provider. Cross-browser appearance and prevention of all flashes or layout shifts have not been independently tested.
 
 ```mermaid
 flowchart LR

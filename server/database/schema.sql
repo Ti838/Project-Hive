@@ -545,32 +545,7 @@ CREATE TABLE IF NOT EXISTS "public"."admin_audit_logs" (
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
 -- SECTION 16: SEEDED DEFAULT SUPER ADMIN ACCOUNT
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
-INSERT INTO "public"."users" (
-  "email",
-  "password_hash",
-  "first_name",
-  "last_name",
-  "role",
-  "is_verified",
-  "is_banned",
-  "bio",
-  "university",
-  "major"
-) VALUES (
-  'timonbiswas33@gmail.com',
-  '$2b$10$wE9l1E7FkPqvFjVjN3G.6.aXF4x17H90qf/c6vKk.01U9W0c3s2uW',
-  'Super',
-  'Admin',
-  'super_admin',
-  TRUE,
-  FALSE,
-  'ProjectHive Principal System Administrator',
-  'ProjectHive Engineering',
-  'Platform Security'
-) ON CONFLICT ("email") DO UPDATE SET
-  "role" = 'super_admin',
-  "is_verified" = TRUE,
-  "is_banned" = FALSE;
+-- Admin account creation uses the configured ADMIN_EMAIL registration flow.
 
 
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -621,6 +596,7 @@ CREATE INDEX IF NOT EXISTS idx_projects_views ON "public"."projects" ("views" DE
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
 ALTER TABLE "public"."users" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."user_settings" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_sessions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."teams" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."team_members" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."join_requests" ENABLE ROW LEVEL SECURITY;

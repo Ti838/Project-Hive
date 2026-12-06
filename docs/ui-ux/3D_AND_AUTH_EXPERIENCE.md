@@ -4,7 +4,7 @@
 
 This engineering dossier documents the design system, centralized dynamic branding architecture, interactive collaborative workspace preview, and strict authentication portal separation for **ProjectHive**.
 
-All implementations are grounded in production-tested design patterns from **Linear**, **Notion**, **Slack**, **LiveKit**, and **Stripe**, preserving dark obsidian slate surfaces (`#07090e`, `#0d1117`), refined amber accents (`#f59e0b`), and zero-trust authentication boundaries.
+This document describes selected interface patterns and components in the repository. Visual inspiration is not a claim of affiliation or production testing; security behavior is documented separately and requires independent verification.
 
 ---
 
@@ -14,7 +14,7 @@ All implementations are grounded in production-tested design patterns from **Lin
 |---|---|---|---|
 | **Linear** (`linear.app`) | SaaS & Project Management | Restrained obsidian surfaces, subtle 1px borders, high-density typography, priority badges, and sprint milestones | Refined dark mode palette (`#07090e` base, `#0d1117` cards, `border-border/80`), interactive Sprint Kanban preview with story points and checkboxes. |
 | **Slack** (`slack.com`) | Real-Time Collaboration | Dedicated team channel hierarchy, unread indicators, presence dots, audio message chimes | Socket.IO real-time squad chat, live audio notification engine (`soundEngine.ts`), online status dots, and haptic feedback. |
-| **LiveKit** (`livekit.io`) | Low-Latency SFU Calling | Active-speaker glow rings, audio level waveform meters, Picture-in-Picture calling tiles, and screen sharing | Integrated LiveKit SFU stage with 4K screen share, dynamic participant tiles, and syntax-mode clarity. |
+| **LiveKit** (`livekit.io`) | Calling integration | Audio/video calling and screen-sharing concepts | LiveKit client integration; actual call quality depends on configured services and devices. |
 | **Notion** (`notion.so`) | Workspace Organization | Structured documentation, sprint PRD scaffolding, clear section dividers | HiveMind AI Studio integration for automated PRD, architecture, and sprint breakdown generation. |
 | **Stripe** (`stripe.com`) | Administrative Clarity | Data tables, audit logs, system telemetry, and granular permission controls | Dedicated SecOps Administrator Portal with database latency monitors, immutable PostgreSQL audit logs, and user moderation drawers. |
 
@@ -33,7 +33,7 @@ The landing page Hero features an authentic, interactive four-tab workspace prev
 - **Task Micro-Interactions:** Includes story points, priority badges (Urgent, High, Medium), and interactive task completion toggles that calculate real-time completion state.
 
 ### 2.3 LiveKit SFU Stage (`activeTab === 'calling'`)
-- **4K WebRTC Stage:** Features dual speaker feeds with active-speaker glowing borders and dynamic 8-band audio waveform meters.
+- **Video call preview:** Shows the intended calling interface; it does not demonstrate a measured resolution or production call quality.
 - **Low-Latency Screen Share:** Displays Gazebo 3D simulation telemetry alongside participant feeds and full in-call controls (Mute, Video, Screen Share, Disconnect).
 
 ### 2.4 HiveMind AI Copilot (`activeTab === 'ai'`)
