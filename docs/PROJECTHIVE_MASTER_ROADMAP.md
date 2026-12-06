@@ -11,16 +11,16 @@
 
 | Area | Evidence | Current status and limits |
 | :--- | :--- | :--- |
-| Frontend | `npm run build` completed and generated 41 routes | Compile and type-check only; no end-to-end or device-matrix sign-off |
-| Frontend lint | Changed messaging and feed files pass ESLint | Repository-wide frontend lint has not been run |
-| Feature architecture | Messaging page is 494 lines and profile view is 475 lines after extracting feature hooks/components; the 1,185-line admin controller is now split into domain modules behind its existing export surface | Other large frontend modules and backend controllers still need incremental refactoring |
-| Backend unit tests | 6 isolated unit tests pass | Does not verify database integration or external providers |
-| Backend lint | Lint completes with 0 errors and 75 warnings after the admin controller split | Existing warnings remain |
+| Frontend | `npx tsc --noEmit --pretty false` passes (0 errors); webpack compile and TypeScript pass inside `next build`, while static prerender hit transient Windows sandbox `EPERM` on `mkdir` inside `.next` | Compile and type-check only; no end-to-end or device-matrix sign-off |
+| Frontend lint | Repository-wide `npm run lint` in `frontend/` passes with 0 errors and 354 warnings | Existing lint warnings remain |
+| Feature architecture | Messaging page is 443 lines and profile view is 433 lines after extracting feature hooks/components; the admin controller is split into domain modules behind its existing export surface | Other large frontend modules and backend controllers still need incremental refactoring |
+| Backend unit tests | 6 isolated unit tests pass (`npm test` in `server/`) | Does not verify database integration or external providers |
+| Backend lint | Lint completes with 0 errors and 74 warnings (`npm run lint` in `server/`) | Existing warnings remain |
 | Dependency audit | Root and frontend audit report 0 vulnerabilities; backend production dependencies report 0 | Backend full audit reports 5 moderate development-toolchain findings in ESLint's glob/rimraf dependency chain; no breaking forced upgrade applied |
 | Backend integration | Integration suite requires a dedicated Supabase test database | Not run; production database must not be used |
 | Public frontend probe | Homepage returned HTTP 200 on 2026-12-06 | Single request from this environment |
 | Public backend probe | Root and `/api` requests timed out after 15 seconds on 2026-12-06 | Health is unverified; timeout is not proof of outage |
-| Security/RLS | Unit test confirms explicit RLS activation for all 35 schema tables | Policy semantics and deployed production behavior not independently verified |
+| Security/RLS | Unit test confirms explicit RLS activation for all 35 schema tables; source review also identified broad `USING (true)` policies in Section 20 of `schema.sql` and service-role RLS bypass | Policy semantics, least privilege, and deployed production behavior require review and verification |
 | Legal and privacy claims | Terms and privacy routes exist | Not reviewed against all actual data flows or legal requirements |
 
 These checks do not certify every route, user journey, production integration,
@@ -44,7 +44,7 @@ configuration has been tested.
 
 ### User Application (`/app`)
 - [x] `/dashboard` — Linear-grade KPI stat cards, active squad quick links, sprint progress, and activity stream.
-- [x] `/profile` & `/profile/[id]` — 934-line LinkedIn/GitHub-grade profile view, avatar/banner uploads, skill tag editor.
+- [x] `/profile` & `/profile/[id]` — Profile view, avatar/banner uploads, skill tag editor.
 - [x] `/teams` & `/teams/[id]` — Discord-grade squad hubs, join request management, LiveKit room trigger, role delegation.
 - [x] `/teams/create` — 3-step squad creation wizard with tags, requirements, and capacity settings.
 - [x] `/projects` — ProductHunt-grade project showcase with category pills and upvoting engine.
@@ -66,5 +66,5 @@ configuration has been tested.
 - [x] `/admin/moderation` — Flagged user reports, violation review, one-click content deletion.
 - [x] `/admin/support` — Real-time ticket queue, staff internal notes, status workflows.
 - [x] `/admin/system` — Maintenance mode toggle, registration kill-switch, edge cache purges.
-- [x] `/admin/audit` — Immutable PostgreSQL audit logs with JSON inspection drawer.
+- [x] `/admin/audit` — PostgreSQL admin audit logs with JSON inspection drawer.
 

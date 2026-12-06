@@ -36,7 +36,7 @@ ProjectHive provides a unified, production-grade collaboration experience ground
 ### 2.2 Centralized Brand Engine & Dynamic Logo Tokens (`brandConfig.ts` & `BrandLogo.tsx`)
 - Single source of truth for platform identity tokens: name, highlight, tagline, organization credits (`BITA`), and asset paths.
 - Reusable dynamic `<BrandLogo />` component supporting `full`, `mark`, `org`, and `badge` variants with automatic SVG fallbacks and sizing tokens (`xs` to `xl`).
-- 100% elimination of hardcoded logo paths or organization strings across all user and admin views.
+- Centralizes primary logo paths and organization strings through `brandConfig.ts` and `BrandLogo.tsx`.
 
 ---
 
