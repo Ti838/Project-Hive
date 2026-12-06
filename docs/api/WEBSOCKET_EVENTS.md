@@ -1,8 +1,8 @@
-# ProjectHive 🐝 — WebSocket & Real-Time Event Protocol Specification
+# ProjectHive — WebSocket & Real-Time Event Protocol Specification
 
-> **Engine:** Socket.IO v4.7 (Engine.IO v4 protocol)  
-> **Transport:** WebSocket (`wss://`) with fallback to HTTP long-polling  
-> **Auth Handshake:** JWT passed via `auth: { token }` connection payload  
+> **Source of truth:** [`server/server.js`](../../server/server.js) and [`server/services/socket.service.js`](../../server/services/socket.service.js)  
+> **Engine:** Socket.IO v4 (`['websocket', 'polling']`)  
+> **Auth Handshake:** JWT passed via `auth.token` (or header) and verified by `socketAuthMiddleware`
 
 ---
 
@@ -11,113 +11,107 @@
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Client as Next.js Client (useSocket hook)
+    participant Client as Next.js Client (SocketContext)
     participant Server as Socket.IO Hub (server.js)
-    participant Auth as JWT Verifier
+    participant Auth as socketAuthMiddleware
 
-    Client->>Server: WSS Connect { auth: { token: "jwt_bearer" } }
+    Client->>Server: Connect { auth: { token: "jwt_bearer" } }
     Server->>Auth: Verify JWT Signature & Expiration
     alt Valid Token
-        Auth-->>Server: User Profile { id, role, email }
-        Server->>Server: Join Personal Room `user_${id}`
+        Auth-->>Server: socket.userId, socket.user
+        Server->>Server: Join personal room `user_${id}`
         Server-->>Client: Event: "connect"
-        Server->>Client: Event: "presence:sync" { onlineUsers: [...] }
+        Server-->>Client: Broadcast "status:update" & "user:status_changed"
     else Invalid / Expired Token
-        Auth-->>Server: Error: Unauthorized
-        Server-->>Client: Connection Error: "Authentication failed"
-        Server->>Client: Disconnect
+        Auth-->>Server: Error: Authentication failed
+        Server-->>Client: Event: "connect_error"
     end
 ```
+
+Clients also join chat rooms via `join:room` (`{ roomId }` or `"roomId"`), receiving `room:joined` (`{ roomId, onlineUsers }`), and leave via `leave:room`.
 
 ---
 
 ## 2. Real-Time Chat & Messaging Events
 
 ### `message:send` (Client $\rightarrow$ Server)
-Dispatched when a student posts a message to a team channel or direct conversation.
+Dispatched when a user sends a message to a room (`roomId` or `teamId`), subject to per-socket burst rate limiting (10 messages / 2s) and 50,000 character cap.
 ```json
 {
-  "channel_id": "uuid",
+  "roomId": "userA_userB",
   "content": "Updated the circuit diagram in our wiki!",
-  "attachments": ["https://..."]
+  "type": "text",
+  "media_url": "https://...",
+  "voice_url": null,
+  "voice_duration": null
 }
 ```
 
-### `message:receive` (Server $\rightarrow$ Client)
-Broadcast to all sockets currently joined to `channel_${channel_id}`.
+### `message:received` (Server $\rightarrow$ Client)
+Broadcast to `roomId` and dual-dispatched to `user_${recipientId}` (alongside `conversation:new_message` `{ roomId, message }`).
 ```json
 {
   "id": "uuid",
-  "channel_id": "uuid",
-  "sender_id": "uuid",
-  "sender_name": "Rahim Chowdhury",
   "content": "Updated the circuit diagram in our wiki!",
-  "attachments": ["https://..."],
-  "created_at": "2026-11-14T01:20:00Z"
+  "type": "text",
+  "sender": {
+    "id": "uuid",
+    "first_name": "Rahim",
+    "last_name": "Chowdhury",
+    "avatar": null,
+    "avatar_color": "#6366F1"
+  },
+  "roomId": "userA_userB",
+  "createdAt": "2026-12-06T01:20:00.000Z",
+  "status": "sent",
+  "media_url": "https://..."
 }
 ```
 
-### `message:read` (Client $\rightarrow$ Server $\rightarrow$ Client)
-Notifies sender that their message was viewed by a peer.
-```json
-{
-  "channel_id": "uuid",
-  "message_id": "uuid",
-  "reader_id": "uuid"
-}
-```
+### Additional Messaging Listeners & Broadcasts
+- `typing:start` / `typing:stop` $\rightarrow$ emits `user:typing` / `user:stopped_typing`
+- `message:react` (`{ messageId, roomId, emoji }`) $\rightarrow$ emits `message:reaction`
+- `message:read` (`{ roomId, friendId, messageIds }`) $\rightarrow$ emits `message:read_receipt` (`{ roomId, readBy, messageIds, timestamp }`)
+- `message:ack_delivered` / `message:delivered` $\rightarrow$ emits `message:delivered`
 
 ---
 
 ## 3. Squad Calling & SFU Signaling Events
 
 ### `call:initiate` (Client $\rightarrow$ Server)
-Caller triggers a notification to squad members when opening a LiveKit room.
+Caller triggers a direct call notification (`socket.service.js` verifies friendship and emits `call:error` if offline or not friends). Also supported: `call:accept`, `call:decline`, `call:hangup`, `call:group`.
 ```json
 {
-  "team_id": "uuid",
-  "room_name": "squad_orbit_49",
-  "call_type": "video"
+  "roomId": "ph-dm-uuidA_dm_uuidB",
+  "targetId": "recipient-user-uuid",
+  "callerName": "Rahim Chowdhury",
+  "isWebRTC": true,
+  "isVoiceOnly": false
 }
 ```
 
 ### `call:incoming` (Server $\rightarrow$ Client)
-Sent to all online team members in `team_${team_id}`.
+Sent to `user_${targetId}` and active target sockets.
 ```json
 {
-  "room_name": "squad_orbit_49",
-  "caller": {
-    "id": "uuid",
-    "name": "Rahim Chowdhury",
-    "avatar_url": "https://..."
-  },
-  "call_type": "video"
+  "roomId": "ph-dm-uuidA_dm_uuidB",
+  "callerName": "Rahim Chowdhury",
+  "callerId": "caller-user-uuid",
+  "isWebRTC": true,
+  "isVoiceOnly": false
 }
 ```
 
 ---
 
-## 4. Administrative Security Telemetry Events
+## 4. Administrative, Support & Notification Events
 
-### `admin:notification` (Server $\rightarrow$ Admin Clients)
-Dispatched to all sockets in the high-privilege `admin_room`.
-```json
-{
-  "type": "SECURITY_ALERT",
-  "title": "Unusual Authentication Velocity",
-  "message": "Multiple failed attempts from IP 198.51.100.42",
-  "severity": "high",
-  "timestamp": "01:21:40 UTC"
-}
-```
+Emitted by backend controllers (`admin.shared.js`, `admin.system.controller.js`, `admin.support.controller.js`, `users.account.controller.js`, `socket.service.js`):
 
-### `support:new_ticket` (Server $\rightarrow$ Admin Clients)
-Signals real-time creation of a student support or moderation inquiry.
-```json
-{
-  "ticket_number": 1042,
-  "subject": "Squad ownership transfer dispute",
-  "user_id": "uuid"
-}
-```
+- `notification:new` — Targeted notification sent to `user_${recipientId}` via `broadcastNotification(...)`
+- `admin:activity` — Real-time admin action feed entry (`{ time, action, details, admin }`)
+- `admin:reload` — Prompts connected admin clients to refresh sections (`{ section }`)
+- `flags:update` — Broadcasts updated runtime `system_flags`
+- `ticket:new`, `ticket:update`, `ticket:delete`, `support:admin_update` — Real-time support ticket creation and resolution updates
+- `system:emergency_alert` — Platform-wide emergency alert emitted by break-glass / emergency admin controls
 

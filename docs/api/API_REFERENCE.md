@@ -1,33 +1,19 @@
-# ProjectHive 🐝 — RESTful API Contracts & Specification
+# ProjectHive — RESTful API Contracts & Specification
 
-> **Base URL:** `https://api.projecthive.app` (Production) / `http://localhost:5000` (Local)  
-> **Protocol:** HTTPS / TLS 1.3  
-> **Authentication:** Bearer JWT in `Authorization` Header  
+> **Source of truth:** `server/routes/*.js` and `server/controllers/*.js`  
+> **Base URL:** Configured via `NEXT_PUBLIC_API_URL` (Local default: `http://localhost:5000`)  
+> **Authentication:** Bearer JWT in `Authorization` header (with HTTP-only cookie support for browser sessions)
 
 ---
 
-## 1. Global Response & Error Envelope
+## 1. Response & Error Conventions
 
-All API endpoints return JSON conforming to the standardized ProjectHive envelope:
+ProjectHive routes return JSON objects tailored per endpoint family rather than a single global `{ success, data }` wrapper:
 
-### Success Response
-```json
-{
-  "success": true,
-  "data": { ... },
-  "message": "Optional status message"
-}
-```
-
-### Error Response
-```json
-{
-  "success": false,
-  "error": "Human-readable error description",
-  "code": "ERROR_CODE_IDENTIFIER",
-  "details": []
-}
-```
+- Auth endpoints typically return `{ message, user, accessToken, refreshToken, ... }`.
+- AI endpoints and calls endpoints typically include `{ ok: true, ... }` or `{ success: true, ... }`.
+- Collection endpoints typically return named keys (`{ teams, pagination }`, `{ posts, ... }`, `{ conversations }`).
+- Error responses use `{ error: "..." }` (sometimes with `code`, `message`, or `details`).
 
 | HTTP Status | Semantic Meaning |
 | :--- | :--- |
@@ -38,37 +24,47 @@ All API endpoints return JSON conforming to the standardized ProjectHive envelop
 | `403 Forbidden` | Authenticated, but lacks required role or permission |
 | `404 Not Found` | Requested resource does not exist |
 | `429 Too Many Requests` | Rate limit threshold exceeded |
-| `500 Server Error` | Unhandled backend exception (masked in production) |
+| `500 Server Error` | Unhandled backend exception (details omitted when `NODE_ENV=production`) |
 
 ---
 
 ## 2. Authentication Endpoints (`/api/auth`)
 
 ### `POST /api/auth/register`
-Creates a new student account.
-- **Rate Limit:** 10 requests / 15 minutes
-- **Request Body:**
+Creates a new student account (or refreshes a pending email verification token for an unverified account).
+- **Rate Limit (`authLimiter`):** 20 attempts / 15 minutes (`skipSuccessfulRequests: true`)
+- **Request Body:** Accepts camelCase (`firstName`, `lastName`, `yearOfStudy`) or snake_case aliases (`first_name`, `last_name`, `department`, `year_of_study`):
   ```json
   {
     "email": "student@university.edu",
     "password": "SecurePassword123!",
-    "first_name": "Rahim",
-    "last_name": "Chowdhury",
+    "firstName": "Rahim",
+    "lastName": "Chowdhury",
     "university": "BUET",
-    "turnstile_token": "optional_captcha_token"
+    "major": "CSE",
+    "yearOfStudy": 3
   }
   ```
-- **Response (201):**
+- **Response (`201`):**
   ```json
   {
-    "success": true,
-    "user": { "id": "uuid", "email": "student@university.edu", "role": "student" },
-    "token": "eyJhbGciOiJIUzI1NiIs..."
+    "message": "Account created! Please check your email and click the verification link.",
+    "emailSent": true,
+    "requiresVerification": true,
+    "user": {
+      "id": "uuid",
+      "firstName": "Rahim",
+      "lastName": "Chowdhury",
+      "email": "student@university.edu",
+      "university": "BUET",
+      "isVerified": false
+    }
   }
   ```
 
 ### `POST /api/auth/login`
-Authenticates a user and returns a signed JWT.
+Authenticates a user, updates `user_sessions` metadata, sets auth cookies, and returns tokens.
+- **Rate Limit (`authLimiter`):** 20 failed attempts / 15 minutes (`skipSuccessfulRequests: true`)
 - **Request Body:**
   ```json
   {
@@ -76,12 +72,23 @@ Authenticates a user and returns a signed JWT.
     "password": "SecurePassword123!"
   }
   ```
-- **Response (200):**
+- **Response (`200`):**
   ```json
   {
-    "success": true,
-    "user": { "id": "uuid", "email": "student@university.edu", "role": "student" },
-    "token": "eyJhbGciOiJIUzI1NiIs..."
+    "message": "Login successful",
+    "user": {
+      "id": "uuid",
+      "first_name": "Rahim",
+      "last_name": "Chowdhury",
+      "firstName": "Rahim",
+      "lastName": "Chowdhury",
+      "email": "student@university.edu",
+      "role": "student",
+      "isVerified": true
+    },
+    "accessToken": "eyJhbGciOi...",
+    "refreshToken": "eyJhbGciOi...",
+    "emailVerified": true
   }
   ```
 
@@ -90,21 +97,31 @@ Authenticates a user and returns a signed JWT.
 ## 3. Real-Time Media & Calls Endpoints (`/api/calls`)
 
 ### `POST /api/calls/token`
-Generates an ephemeral LiveKit SFU JWT with room join permissions.
+Generates an ephemeral LiveKit SFU JWT (`ttl: "4h"`) after verifying squad/project membership when `scope` is `'team'` or `'project'`.
 - **Headers:** `Authorization: Bearer <token>`
 - **Request Body:**
   ```json
   {
-    "roomName": "squad_orbit_49",
-    "participantName": "Rahim Chowdhury"
+    "scope": "team",
+    "targetId": "team-uuid",
+    "callType": "video",
+    "roomName": "ph-team-optional"
   }
   ```
-- **Response (200):**
+- **Response (`200`):**
   ```json
   {
     "success": true,
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "liveKitUrl": "wss://projecthive-atoyao1h.livekit.cloud"
+    "token": "eyJhbGciOi...",
+    "roomName": "ph-team-uuid",
+    "livekitUrl": "wss://<configured-LIVEKIT_URL>",
+    "callType": "video",
+    "scope": "team",
+    "caller": {
+      "id": "uuid",
+      "name": "Rahim Chowdhury",
+      "avatar": null
+    }
   }
   ```
 
@@ -112,96 +129,84 @@ Generates an ephemeral LiveKit SFU JWT with room join permissions.
 
 ## 4. HiveMind AI Endpoints (`/api/ai`)
 
-### `POST /api/ai/chat`
-Invokes the multi-tier AI cascade for capstone brainstorming, task breakdown, or code review.
+### `POST /api/ai/chat` and `POST /api/ai/execute`
+Invokes the configured AI provider cascade via `server/controllers/ai.controller.js`.
 - **Headers:** `Authorization: Bearer <token>`
-- **Rate Limit:** 20 requests / minute
-- **Request Body:**
+- **Rate Limits:** `aiLimiter` (30 requests/minute per IP on `/api/ai`) plus controller in-memory quota (`checkLimit`: 60 requests/hour per user on `/chat` and `/execute`).
+- **Chat Request Body (`POST /api/ai/chat`):**
   ```json
   {
     "message": "Break down our smart campus IoT project into a 4-week sprint plan.",
     "context": {
-      "team_name": "SmartHive",
-      "tags": ["iot", "react", "esp32"]
+      "currentRoute": "/ai-studio",
+      "teamId": "optional-uuid",
+      "projectId": "optional-uuid"
     }
   }
   ```
-- **Response (200):**
+- **Chat Response (`200`):**
   ```json
   {
-    "success": true,
-    "reply": "### 4-Week Sprint Plan for Smart Campus IoT\n\n...",
-    "provider": "Groq (Llama-3.3-70b-versatile)"
+    "ok": true,
+    "reply": "### 4-Week Sprint Plan...",
+    "provider": "Hive AI",
+    "model": "Hive AI",
+    "security": {},
+    "timestamp": "2026-12-06T00:00:00.000Z"
   }
   ```
+- **Capability Execution (`POST /api/ai/execute`):** Accepts `{ capability, prompt, parameters, context, imageBase64, mimeType }` and returns `{ ok: true, capability, output, provider: "Hive AI", model: "Hive AI", security, timestamp, metadata }`.
 
 ---
 
 ## 5. Team & Squad Endpoints (`/api/teams`)
 
 ### `GET /api/teams`
-Lists searchable squads with tag filtering and pagination.
-- **Query Params:** `?search=ai&tag=python&page=1&limit=10`
-- **Response (200):**
+Lists searchable squads/communities with pagination.
+- **Query Params:** `?skip=0&limit=20&page=1&search=ai&category=Engineering&type=all&isOpen=true`
+- **Response (`200`):**
   ```json
   {
-    "success": true,
     "teams": [
       {
         "id": "uuid",
         "name": "Neural Pioneers",
-        "slug": "neural-pioneers",
-        "member_count": 3,
-        "max_members": 5,
+        "memberCount": 3,
+        "maxMembers": 5,
         "tags": ["ai", "python", "fastapi"]
       }
-    ]
+    ],
+    "pagination": {
+      "total": 1,
+      "skip": 0,
+      "limit": 20,
+      "page": 1,
+      "pages": 1,
+      "hasMore": false
+    }
   }
   ```
 
 ### `POST /api/teams`
-Creates a new squad. Current user automatically assigned `leader` role.
-- **Request Body:**
-  ```json
-  {
-    "name": "Quantum Solvers",
-    "description": "Building algorithms for quantum optimization.",
-    "tags": ["quantum", "python", "qiskit"],
-    "max_members": 4
-  }
-  ```
+Creates a new squad (`leader_id` = `req.user.id`).
+- **Request Body:** Accepts `name`, `description`, `maxMembers`, `category`, `tags`, `isOpen`, `avatarUrl`, `bannerUrl`, `type`, `rules`.
+- **Response (`201`):** `{ "message": "Team created successfully", "team": { ... } }`
 
 ---
 
 ## 6. Administrative Endpoints (`/api/admin`)
 
-*All administrative routes require Bearer token with verified database role `admin` or `super_admin`.*
+*All routes in `server/routes/admin.routes.js` require a Bearer token verified by `adminAuthMiddleware` against a live database role lookup (`admin` or `super_admin`).*
 
 ### `GET /api/admin/health`
-Returns live system health telemetry, active socket count, and database latency.
-- **Response (200):**
-  ```json
-  {
-    "success": true,
-    "status": "ready",
-    "database": { "ok": true, "latencyMs": 12 },
-    "sockets": { "activeConnections": 42 },
-    "services": [
-      { "name": "Supabase PostgreSQL", "status": "operational" },
-      { "name": "LiveKit SFU", "status": "operational" },
-      { "name": "Groq AI Gateway", "status": "operational" }
-    ]
-  }
-  ```
+Returns server uptime, process memory usage, DB connectivity check (`ping`), active call count, and configured AI/email/LiveKit service indicators.
+- **Response (`200`):** `{ "timestamp": "...", "uptimeSeconds": 120, "memory": { "rssMb": 95, "heapUsedMb": 52 }, "services": [ ... ] }`
 
-### `POST /api/admin/users/:id/action`
-Executes moderation actions: `warn`, `suspend`, `ban`, or `unsuspend`.
-- **Request Body:**
-  ```json
-  {
-    "action": "warn",
-    "reason": "Inappropriate team recruitment post",
-    "notify_email": true
-  }
-  ```
+### User & Content Moderation Routes
+- `PATCH /api/admin/users/:id/ban` — Suspend/ban or unban a user account (`banUser`)
+- `PATCH /api/admin/users/:id/role` — Update user role (`changeRole`)
+- `DELETE /api/admin/users/:id` — Delete user account (`deleteUser`)
+- `POST /api/admin/users/:id/strikes` — Issue a moderation strike (`issueStrike`)
+- `PATCH /api/admin/reports/:id/resolve` — Resolve a content report (`resolveReport`)
+- `PATCH /api/admin/flags` — Update persisted system flags (`updateFlags`)
 

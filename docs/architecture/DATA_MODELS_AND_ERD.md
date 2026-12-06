@@ -61,8 +61,8 @@ erDiagram
 
 - The schema explicitly enables RLS on all 35 public table definitions. A
   backend unit test checks this source-level invariant.
-- This check does not validate the meaning or least-privilege quality of each
-  policy, grants on a deployed database, or runtime behavior.
+- That check verifies RLS enablement and source guards on sensitive client
+  policies; it does not verify live database grants or runtime behavior.
 - Backend database access uses the Supabase service-role client, which bypasses
   RLS. Server-side authentication and authorization checks therefore remain
   essential; RLS must not be presented as the only access-control layer.
@@ -70,9 +70,35 @@ erDiagram
   authenticated access is not intended; the schema and the
   [`20261206_enable_user_sessions_rls.sql`](../../server/database/migrations/20261206_enable_user_sessions_rls.sql)
   migration enable RLS without adding client policies.
+- [`20261206_harden_client_rls_policies.sql`](../../server/database/migrations/20261206_harden_client_rls_policies.sql)
+  and `schema.sql` drop permissive `anon` / `USING (true)` client policies on
+  `users` (scoped to `auth.uid() = id` for `authenticated`), `conversations`,
+  `messages`, `call_sessions`, `call_participants`, and `friends`. Public
+  discovery tables (`teams`, `team_members`, `projects`, `tasks`, `posts`,
+  `post_comments`, `system_flags`, `skills`, and active `stories`) retain
+  read policies in `schema.sql`.
 - No production database was changed or inspected during this repository work.
-  Apply the targeted migration only through the approved database change
+  Apply targeted migrations only through the approved database change
   process, then verify the deployed policy state.
+
+## Known schema vs. controller drift (unverified against live DB)
+
+Static source inspection shows column-name differences between `schema.sql`
+and several backend controllers (no live Supabase instance was inspected to
+confirm which schema revision runs in production):
+
+- `friends`: `schema.sql` defines `(user1_id, user2_id)`, while
+  `server/controllers/friends.graph.controller.js` queries `user_id` and
+  `friend_id`.
+- `friend_requests`: `schema.sql` defines `(sender_id, receiver_id)`, while
+  `server/controllers/friends.requests.controller.js` queries `from_user_id`
+  and `to_user_id`.
+- `call_sessions`: `schema.sql` defines `(room_name, host_id, type)`, while
+  `server/controllers/calls.controller.js` queries `initiator_id`,
+  `recipient_id`, `call_type`, and `team_id`.
+
+Do not run `schema.sql` blindly against a live environment before reconciling
+these columns against the deployed schema.
 
 ## Safe schema operations
 
