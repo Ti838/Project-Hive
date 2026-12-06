@@ -126,6 +126,10 @@ test('schema and migration do not grant broad anon/authenticated read policies o
     new URL('../../database/migrations/20261206_harden_client_rls_policies.sql', import.meta.url),
     'utf8'
   );
+  const liveMigration = readFileSync(
+    new URL('../../database/migrations/20261206_live_rls_and_security_hardening.sql', import.meta.url),
+    'utf8'
+  );
 
   // users table holds password_hash and token fields, so anon/all-rows select must not exist
   assert.doesNotMatch(
@@ -134,11 +138,11 @@ test('schema and migration do not grant broad anon/authenticated read policies o
   );
   assert.match(
     schema,
-    /CREATE POLICY "authenticated_select_own_user" ON "public"\."users"\s+FOR SELECT TO authenticated USING \(auth\.uid\(\) = id\)/i
+    /CREATE POLICY "authenticated_select_own_user" ON "public"\."users"\s+FOR SELECT TO authenticated USING \(\(?(?:select )?auth\.uid\(\)\)? = id\)/i
   );
 
   // Private messaging, calls, and friends tables must not expose USING (true) client policies
-  for (const table of ['conversations', 'messages', 'call_sessions', 'call_participants', 'friends']) {
+  for (const table of ['conversations', 'messages', 'dm_requests', 'call_sessions', 'call_participants', 'friends']) {
     const createBroadPolicyPattern = new RegExp(
       `CREATE POLICY "[^"]+" ON "public"\\."${table}"[^;]*(?:USING|WITH CHECK)\\s*\\(true\\)`,
       'i'
@@ -156,5 +160,10 @@ test('schema and migration do not grant broad anon/authenticated read policies o
     'auth_read_friends',
   ]) {
     assert.match(migration, new RegExp(`DROP POLICY IF EXISTS "${droppedPolicy}"`, 'i'));
+    assert.match(liveMigration, new RegExp(`DROP POLICY IF EXISTS "${droppedPolicy}"`, 'i'));
   }
+
+  assert.match(liveMigration, /DROP POLICY IF EXISTS "read dm_requests" ON "public"\."dm_requests"/i);
+  assert.match(schema, /REVOKE EXECUTE ON FUNCTION "public"\."enforce_user_immutability"\(\) FROM PUBLIC, anon, authenticated/i);
+  assert.match(liveMigration, /REVOKE EXECUTE ON FUNCTION "public"\."enforce_user_immutability"\(\) FROM PUBLIC, anon, authenticated/i);
 });
