@@ -1,5 +1,7 @@
 'use client';
 
+// Settings privacy tab: profile visibility controls and user data export trigger.
+
 import { Globe, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

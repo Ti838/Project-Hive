@@ -1,3 +1,5 @@
+// Shared auth helpers: user sanitizer, configured admin promotion, and Google OAuth upsert/session finalizer.
+
 import bcryptjs from 'bcryptjs';
 import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';

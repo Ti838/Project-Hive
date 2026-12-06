@@ -1,3 +1,5 @@
+// Admin support ticket triage: list tickets, resolve status/reply, and delete tickets.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { broadcastAdminUpdate, logAdminAction } from './admin.shared.js';

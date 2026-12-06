@@ -1,3 +1,5 @@
+// Social feed posts, reactions, comments, polls, notifications, and story types.
+
 import type { User } from './user';
 
 export type ReactionType =

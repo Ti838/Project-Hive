@@ -1,5 +1,7 @@
 'use client';
 
+// Horizontal campus stories strip with add-story upload trigger.
+
 import { useRef } from 'react';
 import { Plus } from 'lucide-react';
 import { displayName, getAvatarColor, cn } from '@/lib/utils';

@@ -1,3 +1,5 @@
+// Conversation inbox controller: lists team chats, DM threads, unread counts, and pins.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { buildDirectRoomId } from './messages.shared.js';
 

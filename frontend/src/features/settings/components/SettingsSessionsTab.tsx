@@ -1,5 +1,7 @@
 'use client';
 
+// Settings sessions tab: lists active devices and revokes other browser sessions.
+
 import { Laptop, Smartphone, Monitor, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BRAND_CONFIG } from '@/lib/brandConfig';

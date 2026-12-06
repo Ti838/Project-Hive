@@ -1,3 +1,5 @@
+// Teams CRUD & search controller: create, list, detail, update, delete, and memberships.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import {
   cleanDescription,

@@ -1,3 +1,5 @@
+// Message CRUD & thread actions: send, upload media/voice, edit, delete, react, pin, and read.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { buildDirectRoomId, emitMessageCreated } from './messages.shared.js';

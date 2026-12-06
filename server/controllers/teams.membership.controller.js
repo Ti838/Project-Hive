@@ -1,3 +1,5 @@
+// Squad membership workflows: join requests, approve/reject, remove member, and leader transfer.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { broadcastNotification, getIo } from '../services/socket.service.js';
 import { isTeamLeader } from './teams.shared.js';

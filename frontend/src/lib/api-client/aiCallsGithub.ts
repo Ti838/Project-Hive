@@ -1,3 +1,5 @@
+// AI studio, LiveKit calls, GitHub integration, and content report API client endpoints.
+
 import type {
   ContentReport,
   GitHubBranch,

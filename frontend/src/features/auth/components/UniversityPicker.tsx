@@ -1,5 +1,7 @@
 'use client';
 
+// Searchable university autocomplete input with custom campus entry.
+
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { School, ChevronDown, Check } from 'lucide-react';
 import { BANGLADESH_UNIVERSITIES } from '@/lib/universities';

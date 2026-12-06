@@ -1,5 +1,7 @@
 'use client';
 
+// Feed post contextual menu and report confirmation sheet.
+
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bookmark, Check, Copy, Pencil, Share2, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';

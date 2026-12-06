@@ -1,5 +1,7 @@
 'use client';
 
+// Active conversation stream with live reactions, pins, calls, and reply anchors.
+
 import { useEffect, useRef } from 'react';
 import { ChevronLeft, Phone, Video } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';

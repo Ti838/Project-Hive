@@ -1,5 +1,7 @@
 'use client';
 
+// Team workspace overview tab: mission summary, required skills, linked projects, and roster.
+
 import Link from 'next/link';
 import { Users, Sparkles, Crown, ExternalLink, UserMinus } from 'lucide-react';
 import { getInitials, getAvatarColor, cn, parseDescription } from '@/lib/utils';

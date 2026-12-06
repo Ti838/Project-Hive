@@ -1,3 +1,5 @@
+// Shared squad helpers: search sanitizer, leader checks, and summary normalizer.
+
 import { supabaseAdmin } from '../config/supabase.js';
 
 export function sanitizeSearch(input) {

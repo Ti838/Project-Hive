@@ -1,5 +1,7 @@
 'use client';
 
+// Team workspace settings tab: edit squad metadata, open status, transfer leader, or disband.
+
 import { X, ShieldAlert, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

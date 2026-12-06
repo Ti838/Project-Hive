@@ -1,5 +1,7 @@
 'use client';
 
+// Register left-column brand pitch and feature highlights.
+
 import { School, GraduationCap, Check } from 'lucide-react';
 import { getInitials } from '@/lib/utils';
 import { BrandLogo, BRAND_CONFIG } from '@/components/brand';

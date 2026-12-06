@@ -1,5 +1,7 @@
 'use client';
 
+// Team join requests modal/drawer: lets squad leaders approve or decline pending applicants.
+
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, X, UserCheck } from 'lucide-react';
 import { getInitials, getAvatarColor, timeAgo } from '@/lib/utils';

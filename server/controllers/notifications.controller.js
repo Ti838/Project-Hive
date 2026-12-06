@@ -1,3 +1,5 @@
+// Notification controller: fetch user notifications and mark individual/all as read.
+
 import { supabaseAdmin } from '../config/supabase.js';
 
 export async function getNotifications(req, res, next) {

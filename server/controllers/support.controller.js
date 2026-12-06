@@ -1,3 +1,5 @@
+// Student helpline & safety report controller: support tickets, replies, and content reports.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { logSecurityEvent } from '../services/audit.service.js';
 import { getIo, broadcastNotification } from '../services/socket.service.js';

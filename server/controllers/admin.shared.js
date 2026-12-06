@@ -1,3 +1,5 @@
+// Shared admin controller utilities: runtime flags, search sanitizer, and audit logger.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { getRealClientIp } from '../utils/ipUtils.js';

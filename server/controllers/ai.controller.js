@@ -1,3 +1,5 @@
+// AI controller HTTP handlers: idea generation, copilot chat, and Hive AI capabilities.
+
 import { isAIReady } from '../config/gemini.js';
 import { callAI, checkLimit } from './ai.providers.js';
 import { buildCapabilityPrompt, buildChatPrompt, generateIdeas } from './ai.capabilities.js';

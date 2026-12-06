@@ -1,5 +1,7 @@
 'use client';
 
+// Settings profile tab: edits bio, university, skills, social links, and availability.
+
 import { User as UserIcon, Save, Check } from 'lucide-react';
 
 interface SettingsProfileTabProps {

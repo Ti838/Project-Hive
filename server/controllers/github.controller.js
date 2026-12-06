@@ -1,3 +1,5 @@
+// GitHub integration controller: repo connection, commits, PRs, issues, webhooks, and AI review.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import * as githubService from '../services/github.service.js';
 import { callAI } from './ai.controller.js';

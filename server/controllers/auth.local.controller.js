@@ -1,3 +1,5 @@
+// Local email/password auth: register, email verification, login, token refresh, and logout.
+
 import bcryptjs from 'bcryptjs';
 import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';

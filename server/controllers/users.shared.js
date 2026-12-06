@@ -1,3 +1,5 @@
+// Shared user helpers: profile serializer, search sanitizer, storage upload, and IP masking.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { computeRelationshipState } from './friends.controller.js';
 

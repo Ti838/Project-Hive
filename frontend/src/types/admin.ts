@@ -1,3 +1,5 @@
+// Admin console, moderation report, audit log, support ticket, and telemetry types.
+
 export interface ContentReport {
   id: string;
   reporter_id: string | null;

@@ -1,3 +1,5 @@
+// Social API client endpoints: messaging, notifications, feed posts, stories, and friends.
+
 import type {
   Conversation,
   FriendRequest,

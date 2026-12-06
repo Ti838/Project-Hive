@@ -1,3 +1,5 @@
+// User skills controller: replace/add/remove profile skills and peer endorsements.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { toClient } from './users.shared.js';
 

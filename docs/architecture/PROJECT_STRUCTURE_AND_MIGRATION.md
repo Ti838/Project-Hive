@@ -56,9 +56,17 @@
 - Student discovery (`src/app/(app)/people/page.tsx`) and social feed
   (`src/app/(app)/feed/page.tsx`) delegate filtering, relationship sync,
   stories, and post state to `src/features/people/` and `src/features/feed/`.
-- Remaining large route/page files (such as `teams/page.tsx`, `projects/page.tsx`,
-  and `admin/page.tsx`) can be split incrementally as those features are
-  updated.
+- Teams directory (`src/app/(app)/teams/page.tsx`) extracts its directory card to
+  `src/features/teams/components/TeamHubCard.tsx`; project showcase
+  (`src/app/(app)/projects/page.tsx`) extracts `ProjectShowcaseCard.tsx` and
+  `ProjectSubmitModal.tsx` under `src/features/projects/components/`; and user
+  security settings (`src/components/settings/UserSecurityCenter.tsx`) extracts
+  2FA/deletion dialogs to `src/features/settings/components/SecurityModals.tsx`.
+- Domain feature modules, shared API clients, shared TypeScript type files, and
+  backend controllers include concise single-line top purpose comments for fast
+  codebase navigation.
+- Remaining single-purpose route files (such as `admin/page.tsx`) can be split
+  incrementally only when new feature complexity warrants it.
 
 ## 2. Architecture Decisions
 

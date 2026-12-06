@@ -1,3 +1,5 @@
+// Showcase projects & Kanban tasks controller: project CRUD, upvotes, likes, and task boards.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { cacheService } from '../services/cache.service.js';
 

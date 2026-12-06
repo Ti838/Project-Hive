@@ -1,5 +1,7 @@
 'use client';
 
+// Modal for transferring squad ownership to another verified team member.
+
 import { motion, AnimatePresence } from 'framer-motion';
 import { Crown } from 'lucide-react';
 

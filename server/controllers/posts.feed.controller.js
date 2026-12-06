@@ -1,3 +1,5 @@
+// Social feed controller: paginated posts, single post detail, create, update, and delete.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
 import { POST_SELECT_FIELDS, hydratePosts, normPost } from './posts.shared.js';

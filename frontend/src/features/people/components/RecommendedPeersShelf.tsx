@@ -1,5 +1,7 @@
 'use client';
 
+// Recommended peers shelf: highlights suggested collaborators with quick connect actions.
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Sparkles, Check, UserPlus } from 'lucide-react';

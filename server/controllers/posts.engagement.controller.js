@@ -1,3 +1,5 @@
+// Post engagement controller: reactions, threaded comments, saves, shares, and polls.
+
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo, broadcastNotification } from '../services/socket.service.js';
 import {
