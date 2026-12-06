@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { AdminAuditLog } from '@/types';
 import { cn } from '@/lib/utils';
 import { AuditLogDrawer } from '@/components/admin/AuditLogDrawer';
@@ -39,9 +40,9 @@ export default function AdminAuditPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchLogs = async () => {
+  const fetchLogs = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await api.admin.getAuditLogs({
         page,
         limit,
@@ -55,9 +56,14 @@ export default function AdminAuditPage() {
     } catch (err) {
       console.error('Failed to load audit logs', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onAdminActivity: () => fetchLogs(true),
+    onAdminReload: () => fetchLogs(true),
+  });
 
   useEffect(() => {
     fetchLogs();
@@ -144,7 +150,7 @@ export default function AdminAuditPage() {
 
           <button
             type="button"
-            onClick={fetchLogs}
+            onClick={() => fetchLogs()}
             className="h-9 px-3 rounded-xl border border-input bg-card hover:bg-muted text-foreground text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
             title="Refresh logs"
           >

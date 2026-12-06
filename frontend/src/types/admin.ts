@@ -68,21 +68,47 @@ export interface SystemFlags {
 }
 
 export interface AdminStats {
-  users: { total: number; students: number; banned: number; activeToday: number };
+  users: {
+    total: number;
+    students: number;
+    verified?: number;
+    unverified?: number;
+    banned: number;
+    activeToday: number;
+  };
   posts: { total: number; today: number };
   teams: { total: number };
   projects: { total: number };
   reports: { pending: number; total: number };
+  verifiedUsers?: number;
+  unverifiedUsers?: number;
+  bannedUsers?: number;
+  totalUsers?: number;
+  totalTeams?: number;
+  totalProjects?: number;
+  onlineUsers?: number;
   activeSockets?: number;
+  securityPosture?: { score: number; postureStatus: string };
   cpuUsage?: number;
   memoryUsage?: number;
+}
+
+export interface AdminHealthService {
+  name: string;
+  status: string;
+  ping?: string;
+  ok?: boolean;
+  badge?: string;
+  activeCalls?: number;
+  url?: string | null;
 }
 
 export interface AdminHealth {
   status: string;
   timestamp: string;
+  uptimeSeconds?: number;
   database: { status: string; latencyMs: number };
   sockets: { activeConnections: number };
   server: { uptime: number; memoryUsage: NodeJS.MemoryUsage };
-  services?: Array<{ name: string; status: string; ping?: string; ok?: boolean }>;
+  services?: AdminHealthService[];
 }

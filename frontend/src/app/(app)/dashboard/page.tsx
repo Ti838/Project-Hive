@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { useAuthStore } from '@/lib/store';
 import { displayName, timeAgo, getInitials, getAvatarColor, cn } from '@/lib/utils';
 import type { Stats, Post, Team } from '@/types';
@@ -99,8 +100,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboardData = async () => {
-    setLoading(true);
+  const loadDashboardData = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const [sRes, pRes, tRes] = await Promise.allSettled([
@@ -130,12 +131,34 @@ export default function DashboardPage() {
     } catch {
       setError('Unable to reach the hive network. Please check your connection.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
+  useSocket({
+    onStatsInvalidate: () => {
+      loadDashboardData(true);
+    },
+    onPostNew: () => {
+      loadDashboardData(true);
+    },
+    onPostDeleted: ({ postId }) => {
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    },
+  });
+
   useEffect(() => {
     loadDashboardData();
+    const onFocus = () => loadDashboardData(true);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') loadDashboardData(true);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   return (
@@ -209,7 +232,7 @@ export default function DashboardPage() {
             <span className="font-medium">{error}</span>
           </div>
           <button
-            onClick={loadDashboardData}
+            onClick={() => loadDashboardData(false)}
             className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs font-semibold hover:bg-destructive/90 tap-press transition-colors shrink-0 shadow-xs cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Reconnect

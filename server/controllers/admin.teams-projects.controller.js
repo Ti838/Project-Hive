@@ -2,6 +2,8 @@
 
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
+import { cacheService } from '../services/cache.service.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 import { broadcastAdminUpdate, logAdminAction } from './admin.shared.js';
 
 export async function getTeams(req, res, next) {
@@ -30,6 +32,7 @@ export async function deleteTeam(req, res, next) {
     const teamName = team ? team.name : id;
 
     await supabaseAdmin.from('teams').delete().eq('id', id);
+    await invalidatePublicStats({ section: 'teams' });
 
     broadcastAdminUpdate('DELETE_TEAM', teamName, { admin: req.user.email });
     await logAdminAction({
@@ -76,6 +79,8 @@ export async function deleteProject(req, res, next) {
     const title = project ? project.title : id;
 
     await supabaseAdmin.from('projects').delete().eq('id', id);
+    cacheService.delPattern('projects:*');
+    await invalidatePublicStats({ section: 'projects' });
 
     broadcastAdminUpdate('DELETE_PROJECT', title, { admin: req.user.email });
     await logAdminAction({
@@ -108,6 +113,7 @@ export async function featureProject(req, res, next) {
     }
 
     const title = data ? data.title : req.params.id;
+    cacheService.delPattern('projects:*');
     broadcastAdminUpdate(featured ? 'FEATURE_PROJECT' : 'UNFEATURE_PROJECT', title, { admin: req.user.email });
     await logAdminAction({
       adminId: req.user.id,

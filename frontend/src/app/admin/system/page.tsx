@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { SystemFlags } from '@/types';
 import { BRAND_CONFIG, useBrandStore, type RemoteBrandingPayload } from '@/lib/brandConfig';
 import { BrandLogo } from '@/components/brand';
@@ -48,9 +49,9 @@ export default function AdminSystemPage() {
   const [cachePurging, setCachePurging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const fetchSystemData = async () => {
+  const fetchSystemData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [flagsRes, brandingRes] = await Promise.all([
         api.admin.getSystemFlags().catch(() => ({ flags: null })),
         api.admin.getBranding().catch(() => ({ ok: false, branding: null })),
@@ -67,9 +68,17 @@ export default function AdminSystemPage() {
     } catch (err) {
       console.error('Failed to load system settings', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onAdminReload: ({ section }) => {
+      if (!section || section === 'flags' || section === 'branding') {
+        fetchSystemData(true);
+      }
+    },
+  });
 
   useEffect(() => {
     fetchSystemData();
@@ -159,7 +168,7 @@ export default function AdminSystemPage() {
         </div>
 
         <button
-          onClick={fetchSystemData}
+          onClick={() => fetchSystemData()}
           className="px-3.5 py-2 rounded-xl bg-card hover:bg-muted border border-input text-xs font-medium text-foreground flex items-center gap-1.5 transition-colors cursor-pointer self-start md:self-auto"
         >
           <RefreshCw className={cn('w-3.5 h-3.5 text-primary', loading && 'animate-spin')} />

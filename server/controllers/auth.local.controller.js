@@ -7,6 +7,7 @@ import { generateTokenPair, verifyRefreshToken, setAuthCookies, clearAuthCookies
 import { sendVerificationEmail, sendWelcomeEmail } from '../services/email.service.js';
 import { getFlags } from './admin.controller.js';
 import { getClientIp, getClientGeo } from '../utils/ipResolver.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 import { isRestrictedAdminAccount, sanitizeUser } from './auth.shared.js';
 
 export async function register(req, res, next) {
@@ -100,6 +101,8 @@ export async function register(req, res, next) {
       console.error('[ProjectHive] Verification email failed:', emailErr.message);
     }
 
+    await invalidatePublicStats({ section: 'users', notifyAdmin: true });
+
     res.status(201).json({
       message: 'Account created! Please check your email and click the verification link.',
       emailSent: true,
@@ -157,6 +160,8 @@ export async function verifyEmail(req, res, next) {
     try {
       await sendWelcomeEmail(user.email, user.first_name);
     } catch { /* non-fatal welcome email */ }
+
+    await invalidatePublicStats({ section: 'users', notifyAdmin: true });
 
     res.json({ message: 'Email verified successfully! Welcome to ProjectHive' });
   } catch (error) {

@@ -30,6 +30,7 @@ import { keySigner } from './services/crypto/keySigner.service.js';
 import { globalLimiter, authLimiter, aiLimiter } from './middleware/rateLimiter.js';
 import { shutdownManager } from './utils/shutdownManager.js';
 import { cacheService } from './services/cache.service.js';
+import { getCachedPublicStats } from './services/stats.service.js';
 
 const app = express();
 
@@ -276,41 +277,14 @@ app.get('/api/health/db', async (req, res) => {
   }
 });
 
-// Public stats — cached for 60 seconds (prevents 4 DB scans per homepage visit)
+// Public stats — short-TTL cache (15s) invalidated immediately on mutations
 app.get('/api/stats', async (req, res) => {
   try {
-    const stats = await cacheService.remember('stats:public', 60, async () => {
-      const { supabaseAdmin } = await import('./config/supabase.js');
-      const [
-        { count: users },
-        { count: teams },
-        { count: projects },
-      ] = await Promise.all([
-        supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
-        supabaseAdmin.from('teams').select('*', { count: 'exact', head: true }),
-        supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }),
-      ]);
-
-      const { data: uniData } = await supabaseAdmin
-        .from('users')
-        .select('university')
-        .not('university', 'is', null)
-        .neq('university', '');
-      const universities = new Set((uniData || []).map(u => u.university?.trim().toLowerCase()).filter(Boolean)).size;
-
-      return {
-        ok: true,
-        users: users || 0,
-        teams: teams || 0,
-        projects: projects || 0,
-        universities: universities || 0,
-      };
-    });
-
+    const stats = await getCachedPublicStats();
     res.json(stats);
   } catch (err) {
     console.error('[Stats API] Error:', err);
-    res.json({ ok: true, users: 0, teams: 0, projects: 0, universities: 0 });
+    res.json({ ok: true, users: 0, teams: 0, projects: 0, universities: 0, activeSockets: 0 });
   }
 });
 

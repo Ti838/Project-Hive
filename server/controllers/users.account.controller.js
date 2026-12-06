@@ -3,6 +3,7 @@
 import bcryptjs from 'bcryptjs';
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 import { DEFAULT_USER_SETTINGS, maskIp, toClient } from './users.shared.js';
 
 export async function updateSettings(req, res, next) {
@@ -108,6 +109,8 @@ export async function deleteOwnAccount(req, res, next) {
 
     const { error: userDelError } = await supabaseAdmin.from('users').delete().eq('id', id);
     if (userDelError) throw userDelError;
+
+    await invalidatePublicStats({ section: 'users', notifyAdmin: true });
 
     res.json({ ok: true, message: 'Account deleted successfully' });
   } catch (err) {

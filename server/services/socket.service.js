@@ -41,6 +41,7 @@ export async function registerUserSocket(socket) {
     if (_io) {
       _io.emit('status:update', { userId: socket.userId, status: 'online', lastSeen: now });
       _io.emit('user:status_changed', { userId: socket.userId, status: 'available', onlineStatus: 'online' });
+      _io.emit('admin:presence', { activeSockets: activeUsers.size });
     }
   }
 
@@ -72,6 +73,7 @@ export async function unregisterUserSocket(socket) {
       if (_io) {
         _io.emit('status:update', { userId, status: 'offline', lastSeen: now });
         _io.emit('user:status_changed', { userId, status: 'offline', onlineStatus: 'offline' });
+        _io.emit('admin:presence', { activeSockets: activeUsers.size });
       }
     }
   }

@@ -106,6 +106,10 @@ interface UseSocketOptions {
   onPostCommentDeleted?: (data: { postId: string; commentId: string }) => void;
   onPostDeleted?: (data: { postId: string }) => void;
   onPostPollVoted?: (data: { postId: string; pollData: any }) => void;
+  onAdminReload?: (data: { section?: string }) => void;
+  onAdminActivity?: (data: { time?: string; action?: string; details?: string; admin?: string }) => void;
+  onAdminPresence?: (data: { activeSockets: number }) => void;
+  onStatsInvalidate?: (data: { section?: string }) => void;
 }
 
 export function useSocket(options: UseSocketOptions = {}) {
@@ -205,6 +209,11 @@ export function useSocket(options: UseSocketOptions = {}) {
       optionsRef.current.onPostDeleted?.(data);
     const onPostPollVoted = (data: Parameters<NonNullable<UseSocketOptions['onPostPollVoted']>>[0]) =>
       optionsRef.current.onPostPollVoted?.(data);
+    const onAdminReload = (data: { section?: string }) => optionsRef.current.onAdminReload?.(data || {});
+    const onAdminActivity = (data: { time?: string; action?: string; details?: string; admin?: string }) =>
+      optionsRef.current.onAdminActivity?.(data || {});
+    const onAdminPresence = (data: { activeSockets: number }) => optionsRef.current.onAdminPresence?.(data);
+    const onStatsInvalidate = (data: { section?: string }) => optionsRef.current.onStatsInvalidate?.(data || {});
 
     // ── Register listeners ─────────────────────────────────────────────────────
     socket.on('connect', onConnect);
@@ -233,6 +242,10 @@ export function useSocket(options: UseSocketOptions = {}) {
     if (optionsRef.current.onPostCommentDeleted) socket.on('post:comment-deleted', onPostCommentDeleted);
     if (optionsRef.current.onPostDeleted) socket.on('post:deleted', onPostDeleted);
     if (optionsRef.current.onPostPollVoted) socket.on('post:poll-voted', onPostPollVoted);
+    if (optionsRef.current.onAdminReload) socket.on('admin:reload', onAdminReload);
+    if (optionsRef.current.onAdminActivity) socket.on('admin:activity', onAdminActivity);
+    if (optionsRef.current.onAdminPresence) socket.on('admin:presence', onAdminPresence);
+    if (optionsRef.current.onStatsInvalidate) socket.on('stats:invalidate', onStatsInvalidate);
 
     return () => {
       socket.off('connect', onConnect);
@@ -260,6 +273,10 @@ export function useSocket(options: UseSocketOptions = {}) {
       socket.off('post:comment-deleted', onPostCommentDeleted);
       socket.off('post:deleted', onPostDeleted);
       socket.off('post:poll-voted', onPostPollVoted);
+      socket.off('admin:reload', onAdminReload);
+      socket.off('admin:activity', onAdminActivity);
+      socket.off('admin:presence', onAdminPresence);
+      socket.off('stats:invalidate', onStatsInvalidate);
     };
   }, [isAuthenticated, setConnected, addOnlineUser, removeOnlineUser, updateUserPresence]);
 

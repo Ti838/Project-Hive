@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { Team } from '@/types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/utils';
@@ -42,9 +43,9 @@ export default function AdminTeamsPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchTeams = async () => {
+  const fetchTeams = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const offset = (page - 1) * limit;
       const res = await api.admin.getTeams({
         search: debouncedSearch || undefined,
@@ -58,9 +59,15 @@ export default function AdminTeamsPage() {
     } catch (err) {
       console.error('Failed to load squads', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onAdminReload: ({ section }) => {
+      if (!section || section === 'teams') fetchTeams(true);
+    },
+  });
 
   useEffect(() => {
     fetchTeams();
@@ -120,7 +127,7 @@ export default function AdminTeamsPage() {
 
           <button
             type="button"
-            onClick={fetchTeams}
+            onClick={() => fetchTeams()}
             className="h-9 px-3 rounded-xl border border-input bg-card hover:bg-muted text-foreground text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
             title="Refresh list"
           >

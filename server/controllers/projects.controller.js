@@ -2,6 +2,7 @@
 
 import { supabaseAdmin } from '../config/supabase.js';
 import { cacheService } from '../services/cache.service.js';
+import { invalidatePublicStats } from '../services/stats.service.js';
 
 function sanitizeSearch(input) {
   if (!input || typeof input !== 'string') return '';
@@ -37,8 +38,9 @@ export async function submitProject(req, res, next) {
     const { data: u } = await supabaseAdmin.from('users').select('projects_posted').eq('id', userId).single();
     await supabaseAdmin.from('users').update({ projects_posted: (u?.projects_posted || 0) + 1 }).eq('id', userId);
 
-    // Invalidate public project caches
+    // Invalidate public project caches & live stats
     cacheService.delPattern('projects:*');
+    await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
 
     res.status(201).json({ message: 'Project submitted successfully', project });
   } catch (err) { next(err); }
@@ -182,6 +184,7 @@ export async function deleteProject(req, res, next) {
     if (proj.owner_id !== req.user.id) return res.status(403).json({ error: 'Only creator can delete' });
     await supabaseAdmin.from('projects').delete().eq('id', id);
     cacheService.delPattern('projects:*');
+    await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
     res.json({ message: 'Project deleted successfully' });
   } catch (err) { next(err); }
 }

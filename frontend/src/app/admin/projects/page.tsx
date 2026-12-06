@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { useSocket } from '@/hooks/useSocket';
 import { Project } from '@/types';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -46,9 +47,9 @@ export default function AdminProjectsPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchProjects = async () => {
+  const fetchProjects = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const offset = (page - 1) * limit;
       const res = await api.admin.getProjects({
         search: debouncedSearch || undefined,
@@ -62,9 +63,15 @@ export default function AdminProjectsPage() {
     } catch (err) {
       console.error('Failed to load projects:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useSocket({
+    onAdminReload: ({ section }) => {
+      if (!section || section === 'projects') fetchProjects(true);
+    },
+  });
 
   useEffect(() => {
     fetchProjects();
@@ -206,7 +213,7 @@ export default function AdminProjectsPage() {
 
           <button
             type="button"
-            onClick={fetchProjects}
+            onClick={() => fetchProjects()}
             className="h-9 px-3 rounded-xl border border-input bg-card hover:bg-muted text-foreground text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
             title="Refresh list"
           >
