@@ -6,8 +6,6 @@ import {
   Search,
   RefreshCw,
   Clock,
-  User,
-  Shield,
   ChevronLeft,
   ChevronRight,
   Code,

@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Users, FolderKanban, GraduationCap, UserCheck, Plus, ArrowRight,
-  Sparkles, Compass, MessageSquare, Trophy, ChevronRight, RefreshCw, AlertCircle,
-  TrendingUp, Activity, Video, ArrowUpRight, MapPin
+  Sparkles, Compass, ChevronRight, RefreshCw, AlertCircle,
+  Activity, ArrowUpRight, MapPin
 } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';

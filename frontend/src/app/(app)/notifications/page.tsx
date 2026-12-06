@@ -5,7 +5,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bell, CheckCheck, MessageSquare, UserPlus, Users, Trophy,
-  Heart, Sparkles, Check, X, ShieldAlert, Layers, Inbox,
+  Heart, Check, X, Inbox,
   Volume2, VolumeX,
 } from 'lucide-react';
 import { api } from '@/lib/api';

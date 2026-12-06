@@ -5,16 +5,13 @@ import {
   ShieldAlert,
   ShieldCheck,
   CheckCircle2,
-  Trash2,
   RefreshCw,
   Clock,
   User,
   MessageSquare,
   FileText,
   Users,
-  Eye,
   ChevronRight,
-  Send,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ContentReport } from '@/types';
