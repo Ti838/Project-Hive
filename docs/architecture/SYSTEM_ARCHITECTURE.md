@@ -272,7 +272,7 @@ sequenceDiagram
 
 > **Source of truth:** [`server/database/schema.sql`](../../server/database/schema.sql) and [`DATA_MODELS_AND_ERD.md`](./DATA_MODELS_AND_ERD.md)
 
-The PostgreSQL schema defines 35 tables in the `public` schema. The diagram below summarizes core entities and foreign-key relationships present in `schema.sql` (see `DATA_MODELS_AND_ERD.md` for the full 35-table inventory and RLS status):
+The PostgreSQL schema defines 36 tables in the `public` schema. The diagram below summarizes core entities and foreign-key relationships present in `schema.sql` (see `DATA_MODELS_AND_ERD.md` for the full 36-table inventory and RLS status):
 
 ```mermaid
 erDiagram
@@ -289,7 +289,7 @@ erDiagram
     users o|--o{ tasks : assigned_to
     conversations ||--o{ messages : conversation_id
     users ||--o{ messages : sender_id
-    users ||--o{ call_sessions : host_id
+    users ||--o{ call_sessions : initiator_id
     call_sessions ||--o{ call_participants : call_id
     users ||--o{ posts : author_id
     posts ||--o{ post_comments : post_id

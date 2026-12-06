@@ -246,6 +246,7 @@ CREATE TABLE IF NOT EXISTS "public"."tasks" (
 CREATE TABLE IF NOT EXISTS "public"."conversations" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   "type" VARCHAR(50) NOT NULL DEFAULT 'direct' CHECK ("type" IN ('direct', 'group', 'team')),
+  "target_id" UUID,
   "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -290,13 +291,11 @@ CREATE TABLE IF NOT EXISTS "public"."conversation_pins" (
 
 CREATE TABLE IF NOT EXISTS "public"."dm_requests" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  "sender_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "recipient_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "message" TEXT,
-  "status" VARCHAR(50) NOT NULL DEFAULT 'pending' CHECK ("status" IN ('pending', 'accepted', 'declined')),
-  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE("sender_id", "recipient_id")
+  "from_user_id" UUID REFERENCES "public"."users"("id") ON DELETE CASCADE,
+  "to_user_id" UUID REFERENCES "public"."users"("id") ON DELETE CASCADE,
+  "room_id" TEXT,
+  "status" TEXT NOT NULL DEFAULT 'pending' CHECK ("status" IN ('pending', 'accepted', 'declined')),
+  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 
@@ -306,19 +305,28 @@ CREATE TABLE IF NOT EXISTS "public"."dm_requests" (
 CREATE TABLE IF NOT EXISTS "public"."call_sessions" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   "room_name" VARCHAR(255) NOT NULL UNIQUE,
-  "host_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "type" VARCHAR(50) NOT NULL DEFAULT 'video' CHECK ("type" IN ('video', 'audio')),
-  "status" VARCHAR(50) NOT NULL DEFAULT 'active' CHECK ("status" IN ('active', 'ended')),
-  "started_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  "ended_at" TIMESTAMPTZ
+  "call_type" VARCHAR(50) NOT NULL DEFAULT 'video' CHECK ("call_type" IN ('video', 'audio')),
+  "initiator_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
+  "recipient_id" UUID REFERENCES "public"."users"("id") ON DELETE SET NULL,
+  "team_id" UUID REFERENCES "public"."teams"("id") ON DELETE SET NULL,
+  "status" VARCHAR(50) NOT NULL DEFAULT 'initiated' CHECK ("status" IN ('initiated', 'ringing', 'connected', 'active', 'ended')),
+  "started_at" TIMESTAMPTZ DEFAULT NOW(),
+  "connected_at" TIMESTAMPTZ,
+  "ended_at" TIMESTAMPTZ,
+  "duration_seconds" INTEGER,
+  "created_at" TIMESTAMPTZ DEFAULT NOW(),
+  "updated_at" TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS "public"."call_participants" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   "call_id" UUID NOT NULL REFERENCES "public"."call_sessions"("id") ON DELETE CASCADE,
   "user_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "joined_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "role" VARCHAR(50) NOT NULL DEFAULT 'participant',
+  "joined_at" TIMESTAMPTZ DEFAULT NOW(),
   "left_at" TIMESTAMPTZ,
+  "duration_seconds" INTEGER,
+  "created_at" TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE("call_id", "user_id")
 );
 
@@ -380,20 +388,19 @@ CREATE TABLE IF NOT EXISTS "public"."saved_posts" (
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS "public"."friends" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  "user1_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "user2_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE("user1_id", "user2_id")
+  "user_id" UUID REFERENCES "public"."users"("id") ON DELETE CASCADE,
+  "friend_id" UUID REFERENCES "public"."users"("id") ON DELETE CASCADE,
+  "created_at" TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE("user_id", "friend_id")
 );
 
 CREATE TABLE IF NOT EXISTS "public"."friend_requests" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  "sender_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "receiver_id" UUID NOT NULL REFERENCES "public"."users"("id") ON DELETE CASCADE,
-  "status" VARCHAR(50) NOT NULL DEFAULT 'pending' CHECK ("status" IN ('pending', 'accepted', 'rejected')),
-  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE("sender_id", "receiver_id")
+  "from_user_id" UUID REFERENCES "public"."users"("id") ON DELETE CASCADE,
+  "to_user_id" UUID REFERENCES "public"."users"("id") ON DELETE CASCADE,
+  "status" VARCHAR(50) DEFAULT 'pending' CHECK ("status" IN ('pending', 'accepted', 'rejected', 'declined')),
+  "created_at" TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE("from_user_id", "to_user_id")
 );
 
 CREATE TABLE IF NOT EXISTS "public"."follows" (
@@ -528,6 +535,17 @@ CREATE TABLE IF NOT EXISTS "public"."system_flags" (
   "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS "public"."system_configuration" (
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "maintenance_mode" BOOLEAN NOT NULL DEFAULT FALSE,
+  "registration_enabled" BOOLEAN NOT NULL DEFAULT TRUE,
+  "email_verification" BOOLEAN NOT NULL DEFAULT FALSE,
+  "rate_limit_strict" BOOLEAN NOT NULL DEFAULT FALSE,
+  "allow_public_projects" BOOLEAN NOT NULL DEFAULT TRUE,
+  "ai_review_enabled" BOOLEAN NOT NULL DEFAULT TRUE,
+  "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS "public"."admin_audit_logs" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   "admin_id" UUID REFERENCES "public"."users"("id") ON DELETE SET NULL,
@@ -566,9 +584,9 @@ CREATE INDEX IF NOT EXISTS idx_conv_pins_user ON "public"."conversation_pins" ("
 CREATE INDEX IF NOT EXISTS idx_posts_author_created ON "public"."posts" ("author_id", "created_at" DESC);
 CREATE INDEX IF NOT EXISTS idx_post_comments_parent ON "public"."post_comments" ("post_id", "parent_comment_id");
 CREATE INDEX IF NOT EXISTS idx_post_reactions_post_type ON "public"."post_reactions" ("post_id", "type");
-CREATE INDEX IF NOT EXISTS idx_friends_user1 ON "public"."friends" ("user1_id");
-CREATE INDEX IF NOT EXISTS idx_friends_user2 ON "public"."friends" ("user2_id");
-CREATE INDEX IF NOT EXISTS idx_friend_req_receiver ON "public"."friend_requests" ("receiver_id");
+CREATE INDEX IF NOT EXISTS idx_friends_user ON "public"."friends" ("user_id");
+CREATE INDEX IF NOT EXISTS idx_friends_friend ON "public"."friends" ("friend_id");
+CREATE INDEX IF NOT EXISTS idx_friend_req_to ON "public"."friend_requests" ("to_user_id");
 CREATE INDEX IF NOT EXISTS idx_follows_follower ON "public"."follows" ("follower_id");
 CREATE INDEX IF NOT EXISTS idx_follows_following ON "public"."follows" ("following_id");
 CREATE INDEX IF NOT EXISTS idx_blocks_blocker ON "public"."blocks" ("blocker_id");
@@ -629,6 +647,7 @@ ALTER TABLE "public"."content_reports" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."user_strikes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."admin_audit_logs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."system_flags" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."system_configuration" ENABLE ROW LEVEL SECURITY;
 
 
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -658,16 +677,16 @@ END $$;
 DROP POLICY IF EXISTS "authenticated_select_users" ON "public"."users";
 DROP POLICY IF EXISTS "authenticated_select_own_user" ON "public"."users";
 CREATE POLICY "authenticated_select_own_user" ON "public"."users" 
-  FOR SELECT TO authenticated USING (auth.uid() = id);
+  FOR SELECT TO authenticated USING ((select auth.uid()) = id);
 
 DROP POLICY IF EXISTS "authenticated_update_users" ON "public"."users";
 CREATE POLICY "authenticated_update_users" ON "public"."users" 
-  FOR UPDATE TO authenticated USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = id) WITH CHECK ((select auth.uid()) = id);
 
 -- ── 20.2 User Settings ──
 DROP POLICY IF EXISTS "auth_user_settings_all" ON "public"."user_settings";
 CREATE POLICY "auth_user_settings_all" ON "public"."user_settings" 
-  FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  FOR ALL TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
 
 -- ── 20.3 Teams & Members ──
 DROP POLICY IF EXISTS "authenticated_select_teams" ON "public"."teams";
@@ -676,15 +695,15 @@ CREATE POLICY "authenticated_select_teams" ON "public"."teams"
 
 DROP POLICY IF EXISTS "authenticated_insert_teams" ON "public"."teams";
 CREATE POLICY "authenticated_insert_teams" ON "public"."teams" 
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = leader_id);
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = leader_id);
 
 DROP POLICY IF EXISTS "authenticated_update_teams" ON "public"."teams";
 CREATE POLICY "authenticated_update_teams" ON "public"."teams" 
-  FOR UPDATE TO authenticated USING (auth.uid() = leader_id) WITH CHECK (auth.uid() = leader_id);
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = leader_id) WITH CHECK ((select auth.uid()) = leader_id);
 
 DROP POLICY IF EXISTS "authenticated_delete_teams" ON "public"."teams";
 CREATE POLICY "authenticated_delete_teams" ON "public"."teams" 
-  FOR DELETE TO authenticated USING (auth.uid() = leader_id);
+  FOR DELETE TO authenticated USING ((select auth.uid()) = leader_id);
 
 DROP POLICY IF EXISTS "authenticated_select_team_members" ON "public"."team_members";
 CREATE POLICY "authenticated_select_team_members" ON "public"."team_members" 
@@ -693,12 +712,12 @@ CREATE POLICY "authenticated_select_team_members" ON "public"."team_members"
 DROP POLICY IF EXISTS "authenticated_insert_team_members" ON "public"."team_members";
 CREATE POLICY "authenticated_insert_team_members" ON "public"."team_members" 
   FOR INSERT TO authenticated 
-  WITH CHECK (auth.uid() = user_id OR EXISTS (SELECT 1 FROM "public"."teams" WHERE id = team_id AND leader_id = auth.uid()));
+  WITH CHECK ((select auth.uid()) = user_id OR EXISTS (SELECT 1 FROM "public"."teams" WHERE id = team_id AND leader_id = (select auth.uid())));
 
 DROP POLICY IF EXISTS "authenticated_delete_team_members" ON "public"."team_members";
 CREATE POLICY "authenticated_delete_team_members" ON "public"."team_members" 
   FOR DELETE TO authenticated 
-  USING (auth.uid() = user_id OR EXISTS (SELECT 1 FROM "public"."teams" WHERE id = team_id AND leader_id = auth.uid()));
+  USING ((select auth.uid()) = user_id OR EXISTS (SELECT 1 FROM "public"."teams" WHERE id = team_id AND leader_id = (select auth.uid())));
 
 -- ── 20.4 Projects, Tasks & Showcases ──
 DROP POLICY IF EXISTS "authenticated_select_projects" ON "public"."projects";
@@ -707,25 +726,36 @@ CREATE POLICY "authenticated_select_projects" ON "public"."projects"
 
 DROP POLICY IF EXISTS "authenticated_insert_projects" ON "public"."projects";
 CREATE POLICY "authenticated_insert_projects" ON "public"."projects" 
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = owner_id);
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = owner_id);
 
 DROP POLICY IF EXISTS "authenticated_update_projects" ON "public"."projects";
 CREATE POLICY "authenticated_update_projects" ON "public"."projects" 
-  FOR UPDATE TO authenticated USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = owner_id) WITH CHECK ((select auth.uid()) = owner_id);
 
 DROP POLICY IF EXISTS "authenticated_delete_projects" ON "public"."projects";
 CREATE POLICY "authenticated_delete_projects" ON "public"."projects" 
-  FOR DELETE TO authenticated USING (auth.uid() = owner_id);
+  FOR DELETE TO authenticated USING ((select auth.uid()) = owner_id);
 
 DROP POLICY IF EXISTS "authenticated_tasks_select" ON "public"."tasks";
 CREATE POLICY "authenticated_tasks_select" ON "public"."tasks" 
   FOR SELECT TO authenticated, anon USING (true);
 
 DROP POLICY IF EXISTS "authenticated_tasks_modify" ON "public"."tasks";
-CREATE POLICY "authenticated_tasks_modify" ON "public"."tasks" 
-  FOR ALL TO authenticated
-  USING (EXISTS (SELECT 1 FROM "public"."projects" WHERE id = project_id AND owner_id = auth.uid()))
-  WITH CHECK (EXISTS (SELECT 1 FROM "public"."projects" WHERE id = project_id AND owner_id = auth.uid()));
+DROP POLICY IF EXISTS "authenticated_tasks_insert" ON "public"."tasks";
+CREATE POLICY "authenticated_tasks_insert" ON "public"."tasks" 
+  FOR INSERT TO authenticated
+  WITH CHECK (EXISTS (SELECT 1 FROM "public"."projects" WHERE id = project_id AND owner_id = (select auth.uid())));
+
+DROP POLICY IF EXISTS "authenticated_tasks_update" ON "public"."tasks";
+CREATE POLICY "authenticated_tasks_update" ON "public"."tasks" 
+  FOR UPDATE TO authenticated
+  USING (EXISTS (SELECT 1 FROM "public"."projects" WHERE id = project_id AND owner_id = (select auth.uid())))
+  WITH CHECK (EXISTS (SELECT 1 FROM "public"."projects" WHERE id = project_id AND owner_id = (select auth.uid())));
+
+DROP POLICY IF EXISTS "authenticated_tasks_delete" ON "public"."tasks";
+CREATE POLICY "authenticated_tasks_delete" ON "public"."tasks" 
+  FOR DELETE TO authenticated
+  USING (EXISTS (SELECT 1 FROM "public"."projects" WHERE id = project_id AND owner_id = (select auth.uid())));
 
 -- ── 20.5 Conversations & Messages ──
 -- Private messaging is mediated by the Express backend using service_role with explicit
@@ -733,18 +763,19 @@ CREATE POLICY "authenticated_tasks_modify" ON "public"."tasks"
 DROP POLICY IF EXISTS "authenticated_select_conversations" ON "public"."conversations";
 DROP POLICY IF EXISTS "authenticated_insert_conversations" ON "public"."conversations";
 DROP POLICY IF EXISTS "authenticated_select_messages" ON "public"."messages";
+DROP POLICY IF EXISTS "read dm_requests" ON "public"."dm_requests";
 
 DROP POLICY IF EXISTS "authenticated_insert_messages" ON "public"."messages";
 CREATE POLICY "authenticated_insert_messages" ON "public"."messages" 
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = sender_id);
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = sender_id);
 
 DROP POLICY IF EXISTS "authenticated_update_messages" ON "public"."messages";
 CREATE POLICY "authenticated_update_messages" ON "public"."messages" 
-  FOR UPDATE TO authenticated USING (auth.uid() = sender_id) WITH CHECK (auth.uid() = sender_id);
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = sender_id) WITH CHECK ((select auth.uid()) = sender_id);
 
 DROP POLICY IF EXISTS "authenticated_delete_messages" ON "public"."messages";
 CREATE POLICY "authenticated_delete_messages" ON "public"."messages" 
-  FOR DELETE TO authenticated USING (auth.uid() = sender_id);
+  FOR DELETE TO authenticated USING ((select auth.uid()) = sender_id);
 
 -- ── 20.6 Campus Social Feed & Comments ──
 DROP POLICY IF EXISTS "authenticated_select_posts" ON "public"."posts";
@@ -753,15 +784,15 @@ CREATE POLICY "authenticated_select_posts" ON "public"."posts"
 
 DROP POLICY IF EXISTS "authenticated_insert_posts" ON "public"."posts";
 CREATE POLICY "authenticated_insert_posts" ON "public"."posts" 
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = author_id);
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = author_id);
 
 DROP POLICY IF EXISTS "authenticated_update_posts" ON "public"."posts";
 CREATE POLICY "authenticated_update_posts" ON "public"."posts" 
-  FOR UPDATE TO authenticated USING (auth.uid() = author_id) WITH CHECK (auth.uid() = author_id);
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = author_id) WITH CHECK ((select auth.uid()) = author_id);
 
 DROP POLICY IF EXISTS "authenticated_delete_posts" ON "public"."posts";
 CREATE POLICY "authenticated_delete_posts" ON "public"."posts" 
-  FOR DELETE TO authenticated USING (auth.uid() = author_id);
+  FOR DELETE TO authenticated USING ((select auth.uid()) = author_id);
 
 DROP POLICY IF EXISTS "authenticated_select_post_comments" ON "public"."post_comments";
 CREATE POLICY "authenticated_select_post_comments" ON "public"."post_comments" 
@@ -769,12 +800,12 @@ CREATE POLICY "authenticated_select_post_comments" ON "public"."post_comments"
 
 DROP POLICY IF EXISTS "authenticated_insert_post_comments" ON "public"."post_comments";
 CREATE POLICY "authenticated_insert_post_comments" ON "public"."post_comments" 
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = author_id);
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = author_id);
 
 -- ── 20.7 In-App Notifications ──
 DROP POLICY IF EXISTS "auth_notifications_all" ON "public"."notifications";
 CREATE POLICY "auth_notifications_all" ON "public"."notifications" 
-  FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  FOR ALL TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
 
 -- ── 20.8 WebRTC Calls ──
 -- Call sessions and participants are managed through Express/LiveKit endpoints via
@@ -785,15 +816,15 @@ DROP POLICY IF EXISTS "auth_call_participants" ON "public"."call_participants";
 -- ── 20.9 Two-Way Helpline & Support Tickets (Strict IDOR Isolation) ──
 DROP POLICY IF EXISTS "user_select_own_support_tickets" ON "public"."support_tickets";
 CREATE POLICY "user_select_own_support_tickets" ON "public"."support_tickets" 
-  FOR SELECT TO authenticated USING (auth.uid() = user_id);
+  FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "user_insert_own_support_tickets" ON "public"."support_tickets";
 CREATE POLICY "user_insert_own_support_tickets" ON "public"."support_tickets" 
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "user_update_own_support_tickets" ON "public"."support_tickets";
 CREATE POLICY "user_update_own_support_tickets" ON "public"."support_tickets" 
-  FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
 
 -- ── 20.10 System Flags ──
 DROP POLICY IF EXISTS "read_system_flags" ON "public"."system_flags";
@@ -805,7 +836,7 @@ CREATE POLICY "read_system_flags" ON "public"."system_flags"
 DROP POLICY IF EXISTS "auth_read_friends" ON "public"."friends";
 
 DROP POLICY IF EXISTS "auth_manage_pins" ON "public"."conversation_pins";
-CREATE POLICY "auth_manage_pins" ON "public"."conversation_pins" FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "auth_manage_pins" ON "public"."conversation_pins" FOR ALL TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "auth_read_skills" ON "public"."skills";
 CREATE POLICY "auth_read_skills" ON "public"."skills" FOR SELECT TO authenticated, anon USING (true);
@@ -814,7 +845,7 @@ DROP POLICY IF EXISTS "auth_read_stories" ON "public"."stories";
 CREATE POLICY "auth_read_stories" ON "public"."stories" FOR SELECT TO authenticated, anon USING (expires_at > NOW());
 
 DROP POLICY IF EXISTS "auth_create_reports" ON "public"."content_reports";
-CREATE POLICY "auth_create_reports" ON "public"."content_reports" FOR INSERT TO authenticated WITH CHECK (auth.uid() = reporter_id);
+CREATE POLICY "auth_create_reports" ON "public"."content_reports" FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = reporter_id);
 
 
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -843,6 +874,8 @@ CREATE TRIGGER tr_user_immutability
   BEFORE UPDATE ON "public"."users"
   FOR EACH ROW
   EXECUTE FUNCTION "public"."enforce_user_immutability"();
+
+REVOKE EXECUTE ON FUNCTION "public"."enforce_user_immutability"() FROM PUBLIC, anon, authenticated;
 
 
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
