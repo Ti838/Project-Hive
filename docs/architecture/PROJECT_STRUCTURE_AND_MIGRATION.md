@@ -53,9 +53,12 @@
   workspace preview to `src/components/landing/HeroWorkspacePreview.tsx`, and
   registration (`src/app/register/page.tsx`) composes components under
   `src/features/auth/components/`.
-- Remaining large frontend modules include people and feed. Refactor them by
-  feature with behavior validation rather than rewriting the application
-  wholesale.
+- Student discovery (`src/app/(app)/people/page.tsx`) and social feed
+  (`src/app/(app)/feed/page.tsx`) delegate filtering, relationship sync,
+  stories, and post state to `src/features/people/` and `src/features/feed/`.
+- Remaining large route/page files (such as `teams/page.tsx`, `projects/page.tsx`,
+  and `admin/page.tsx`) can be split incrementally as those features are
+  updated.
 
 ## 2. Architecture Decisions
 
