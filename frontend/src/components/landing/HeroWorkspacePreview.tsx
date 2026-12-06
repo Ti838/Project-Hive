@@ -44,7 +44,7 @@ export function HeroWorkspacePreview() {
               <div className="w-3 h-3 rounded-full bg-emerald-500/80 shadow-xs" />
             </div>
             <span className="ml-1 sm:ml-2 text-xs font-semibold text-foreground/85 flex items-center gap-2 truncate">
-              <span className="w-2 h-2 rounded-full bg-primary shrink-0 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
               <span className="hidden sm:inline text-muted-foreground font-normal">{BRAND_CONFIG.name} / </span>
               <span className="font-semibold text-foreground">Autonomous Drone AI</span>
             </span>
@@ -103,7 +103,7 @@ export function HeroWorkspacePreview() {
 
           <div className="hidden lg:flex items-center gap-2 text-xs text-muted-foreground shrink-0">
             <span className="inline-flex items-center gap-1.5 text-emerald-500 font-mono text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               LiveKit SFU • Preview
             </span>
           </div>

@@ -21,7 +21,7 @@ export function Footer() {
 
             <div className="pt-2 flex items-center gap-3 text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 All Systems Operational
               </span>
             </div>
