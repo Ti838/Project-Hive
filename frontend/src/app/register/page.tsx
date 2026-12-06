@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,24 +13,16 @@ import {
   Lock,
   Mail,
   User,
-  School,
-  Sparkles,
-  Users,
-  Video,
-  ShieldCheck,
-  MailCheck,
   AlertCircle,
   GraduationCap,
-  Check,
   ArrowRight,
-  CheckCircle2,
-  ChevronDown,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { cn, getInitials } from '@/lib/utils';
-import { BANGLADESH_UNIVERSITIES } from '@/lib/universities';
 import { LegalModal } from '@/components/legal/LegalModal';
 import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
+import { RegisterBrandPanel } from '@/features/auth/components/RegisterBrandPanel';
+import { RegisterVerificationPending } from '@/features/auth/components/RegisterVerificationPending';
+import { UniversityPicker } from '@/features/auth/components/UniversityPicker';
 
 const registerSchema = z.object({
   first_name: z.string().min(2, 'First name must be at least 2 characters'),
@@ -58,12 +50,6 @@ export default function RegisterPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendMsg, setResendMsg] = useState('');
 
-  // University Autocomplete State
-  const [uniSearch, setUniSearch] = useState('');
-  const [isUniDropdownOpen, setIsUniDropdownOpen] = useState(false);
-  const uniDropdownRef = useRef<HTMLDivElement>(null);
-
-  // Waiting for email verification state
   const [verificationPending, setVerificationPending] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
@@ -90,42 +76,14 @@ export default function RegisterPage() {
   const emailVal = watch('email') || '';
   const passwordVal = watch('password') || '';
 
-  // Close university dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (uniDropdownRef.current && !uniDropdownRef.current.contains(e.target as Node)) {
-        setIsUniDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Filter universities based on search
-  const filteredUniversities = useMemo(() => {
-    if (!uniSearch) return BANGLADESH_UNIVERSITIES.slice(0, 8);
-    const q = uniSearch.toLowerCase();
-    return BANGLADESH_UNIVERSITIES.filter((u) => u.toLowerCase().includes(q)).slice(0, 8);
-  }, [uniSearch]);
-
-  // Dynamic Password Criteria
-  const passwordCriteria = useMemo(() => {
-    return {
-      length: passwordVal.length >= 8,
-      hasUpper: /[A-Z]/.test(passwordVal),
-      hasNumber: /[0-9]/.test(passwordVal),
-      hasSpecial: /[^A-Za-z0-9]/.test(passwordVal),
-    };
-  }, [passwordVal]);
-
   const passwordScore = useMemo(() => {
     let score = 0;
-    if (passwordCriteria.length) score++;
-    if (passwordCriteria.hasUpper) score++;
-    if (passwordCriteria.hasNumber) score++;
-    if (passwordCriteria.hasSpecial) score++;
+    if (passwordVal.length >= 8) score++;
+    if (/[A-Z]/.test(passwordVal)) score++;
+    if (/[0-9]/.test(passwordVal)) score++;
+    if (/[^A-Za-z0-9]/.test(passwordVal)) score++;
     return score;
-  }, [passwordCriteria]);
+  }, [passwordVal]);
 
   const detectedUniversity = useMemo(() => {
     const lower = emailVal.toLowerCase();
@@ -205,7 +163,6 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col justify-between selection:bg-primary/20">
-      {/* ── Top Header Bar ─────────────────────────────────────────── */}
       <header className="w-full px-4 sm:px-8 py-4 border-b border-border bg-card/80 backdrop-blur-md flex items-center justify-between">
         <Link
           href="/"
@@ -218,134 +175,24 @@ export default function RegisterPage() {
         <BrandLogo variant="full" size="sm" linkTo="/" />
       </header>
 
-      {/* ── Main Registration Layout ─────────────────────────────────── */}
       <main className="flex-1 flex w-full max-w-6xl mx-auto items-center justify-center p-4 sm:p-6 lg:p-8 my-6">
-
-        {/* Verification Pending Screen */}
         {verificationPending ? (
-          <div className="w-full max-w-lg bg-card border border-border rounded-3xl p-6 sm:p-10 shadow-2xl backdrop-blur-2xl text-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mx-auto text-primary shadow-inner">
-              <MailCheck className="w-8 h-8" />
-            </div>
-
-            <div className="space-y-2">
-              <span className="px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/30 text-xs font-semibold">
-                Verification Dispatched
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-                Check your university inbox
-              </h2>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-sm mx-auto">
-                We sent a secure activation link to:
-              </p>
-              <div className="p-2.5 rounded-xl bg-muted/40 border border-border text-xs font-mono text-primary font-bold inline-block">
-                {registeredEmail}
-              </div>
-            </div>
-
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Click the link inside the email to activate your account and join your squads, project wikis, and LiveKit meetings.
-            </p>
-
-            <div className="pt-2 space-y-3">
-              <button
-                type="button"
-                onClick={() => router.push('/login')}
-                className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-primary/20 glow-primary"
-              >
-                <span>Continue to Sign In</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <div>
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={resendCooldown > 0 || isResending}
-                  className="text-xs text-muted-foreground hover:text-primary transition-colors font-medium cursor-pointer"
-                >
-                  {isResending ? 'Sending...' : resendCooldown > 0 ? `Resend email in ${resendCooldown}s` : 'Didn’t receive the email? Resend link'}
-                </button>
-                {resendMsg && <p className="text-[11px] text-emerald-500 dark:text-emerald-400 mt-1">{resendMsg}</p>}
-              </div>
-            </div>
-          </div>
+          <RegisterVerificationPending
+            registeredEmail={registeredEmail}
+            isResending={isResending}
+            resendCooldown={resendCooldown}
+            resendMsg={resendMsg}
+            onContinueToLogin={() => router.push('/login')}
+            onResend={handleResend}
+          />
         ) : (
-          /* Main Sign Up Card Grid */
           <div className="w-full grid lg:grid-cols-12 gap-8 items-stretch bg-card border border-border rounded-3xl p-6 sm:p-10 shadow-2xl backdrop-blur-2xl">
+            <RegisterBrandPanel
+              firstName={firstNameVal}
+              lastName={lastNameVal}
+              university={universityVal}
+            />
 
-            {/* Left Brand & Student Pass Preview Panel (Desktop Only) */}
-            <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border border-primary/20 relative overflow-hidden">
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <BrandLogo variant="full" size="sm" subtext="Campus Mesh" />
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 dark:text-emerald-400 text-xs font-semibold">
-                    Free Student Tier
-                  </span>
-                </div>
-
-                {/* Real-Time Live Student Identity Card Pass */}
-                <div className="p-5 rounded-2xl bg-muted/40 border border-primary/30 shadow-xl space-y-4 relative overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-border pb-3">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-bold flex items-center gap-1.5">
-                      <GraduationCap className="w-3.5 h-3.5 text-primary" />
-                      Student Identity Pass
-                    </span>
-                    <span className="text-[10px] font-bold text-emerald-500 dark:text-emerald-400 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      NEW MEMBER
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-amber-600 flex items-center justify-center font-bold text-primary-foreground text-base shadow-md shrink-0">
-                      {getInitials(`${firstNameVal} ${lastNameVal}`) || 'PH'}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-sm font-bold text-foreground truncate">
-                        {firstNameVal || lastNameVal ? `${firstNameVal} ${lastNameVal}`.trim() : 'Your Student Name'}
-                      </h4>
-                      <p className="text-xs text-primary/90 truncate flex items-center gap-1 mt-0.5">
-                        <School className="w-3.5 h-3.5 shrink-0" />
-                        <span>{universityVal || 'Your University / Campus'}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-border flex items-center justify-between text-[10px] font-mono text-muted-foreground">
-                    <span>ID: VERIFIED-ACADEMIC</span>
-                    <span className="text-emerald-500 dark:text-emerald-400">STATUS: ACTIVE</span>
-                  </div>
-                </div>
-
-                {/* Capability Badges */}
-                <div className="space-y-2.5 pt-2 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Recruit teammates from 50+ Bangladesh campuses</span>
-                  </div>
-                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>LiveKit SFU 4K video rooms with screen sharing</span>
-                  </div>
-                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Free Groq & Gemini Flash AI project copilot</span>
-                  </div>
-                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>PostgreSQL Row-Level Security for capstone code</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-6 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
-                <span>Free forever for students</span>
-                <span className="text-primary font-semibold">{BRAND_CONFIG.name} {BRAND_CONFIG.version}</span>
-              </div>
-            </div>
-
-            {/* Right Form Container */}
             <div className="lg:col-span-7 flex flex-col justify-center px-2 sm:px-6 py-2 max-w-lg mx-auto w-full">
               <div className="mb-6">
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">Create Your Account</h1>
@@ -354,7 +201,6 @@ export default function RegisterPage() {
                 </p>
               </div>
 
-              {/* Google Workspace Button */}
               <button
                 type="button"
                 onClick={handleGoogleSignUp}
@@ -374,7 +220,6 @@ export default function RegisterPage() {
                 <span>Sign up with Google Workspace</span>
               </button>
 
-              {/* Divider */}
               <div className="relative flex items-center justify-center mb-5">
                 <div className="w-full border-t border-border" />
                 <span className="absolute px-3 bg-card text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
@@ -382,7 +227,6 @@ export default function RegisterPage() {
                 </span>
               </div>
 
-              {/* Error Notice */}
               {serverError && (
                 <div className="mb-4 p-3.5 rounded-xl bg-destructive/10 border border-destructive/30 flex items-start gap-2.5 text-xs text-destructive animate-in fade-in">
                   <AlertCircle className="w-4 h-4 shrink-0 text-destructive mt-0.5" />
@@ -390,9 +234,7 @@ export default function RegisterPage() {
                 </div>
               )}
 
-              {/* Form */}
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-                {/* First and Last Name */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-foreground mb-1">First Name</label>
@@ -402,8 +244,9 @@ export default function RegisterPage() {
                         type="text"
                         placeholder="Rahim"
                         {...register('first_name')}
-                        className={`w-full h-10 pl-10 pr-3 bg-muted/40 border ${errors.first_name ? 'border-destructive' : 'border-input focus:border-primary'
-                          } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
+                        className={`w-full h-10 pl-10 pr-3 bg-muted/40 border ${
+                          errors.first_name ? 'border-destructive' : 'border-input focus:border-primary'
+                        } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                       />
                     </div>
                     {errors.first_name && <p className="mt-1 text-[11px] text-destructive">{errors.first_name.message}</p>}
@@ -415,62 +258,20 @@ export default function RegisterPage() {
                       type="text"
                       placeholder="Chowdhury"
                       {...register('last_name')}
-                      className={`w-full h-10 px-3 bg-muted/40 border ${errors.last_name ? 'border-destructive' : 'border-input focus:border-primary'
-                        } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
+                      className={`w-full h-10 px-3 bg-muted/40 border ${
+                        errors.last_name ? 'border-destructive' : 'border-input focus:border-primary'
+                      } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                     />
                     {errors.last_name && <p className="mt-1 text-[11px] text-destructive">{errors.last_name.message}</p>}
                   </div>
                 </div>
 
-                {/* University Searchable Dropdown */}
-                <div ref={uniDropdownRef} className="relative">
-                  <label className="block text-xs font-semibold text-foreground mb-1">University / Institution</label>
-                  <div
-                    onClick={() => setIsUniDropdownOpen(!isUniDropdownOpen)}
-                    className={`w-full h-10 px-3 bg-muted/40 border ${errors.university ? 'border-destructive' : 'border-input hover:border-border'
-                      } rounded-xl flex items-center justify-between text-xs sm:text-sm text-foreground cursor-pointer transition-all`}
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <School className="w-4 h-4 text-muted-foreground shrink-0" />
-                      <span className={universityVal ? 'text-foreground truncate' : 'text-muted-foreground'}>
-                        {universityVal || 'Search or select your university...'}
-                      </span>
-                    </div>
-                    <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
-                  </div>
+                <UniversityPicker
+                  value={universityVal}
+                  error={errors.university?.message}
+                  onSelect={(uni) => setValue('university', uni, { shouldValidate: true })}
+                />
 
-                  {isUniDropdownOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-1.5 p-2 bg-card border border-border rounded-2xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150">
-                      <input
-                        type="text"
-                        placeholder="Type university name (e.g. BUET, DU, BRAC)..."
-                        value={uniSearch}
-                        onChange={(e) => setUniSearch(e.target.value)}
-                        className="w-full h-9 px-3 mb-2 bg-muted/40 border border-input rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                        autoFocus
-                      />
-                      <div className="max-h-48 overflow-y-auto space-y-1">
-                        {filteredUniversities.map((uni) => (
-                          <div
-                            key={uni}
-                            onClick={() => {
-                              setValue('university', uni, { shouldValidate: true });
-                              setIsUniDropdownOpen(false);
-                              setUniSearch('');
-                            }}
-                            className="px-3 py-2 rounded-lg text-xs text-foreground hover:bg-primary/10 cursor-pointer flex items-center justify-between"
-                          >
-                            <span className="truncate">{uni}</span>
-                            {universityVal === uni && <Check className="w-3.5 h-3.5 text-primary" />}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {errors.university && <p className="mt-1 text-[11px] text-destructive">{errors.university.message}</p>}
-                </div>
-
-                {/* Email */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-semibold text-foreground">University or Student Email</label>
@@ -487,14 +288,14 @@ export default function RegisterPage() {
                       type="email"
                       placeholder="student@university.ac.bd"
                       {...register('email')}
-                      className={`w-full h-10 pl-10 pr-3 bg-muted/40 border ${errors.email ? 'border-destructive' : 'border-input focus:border-primary'
-                        } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
+                      className={`w-full h-10 pl-10 pr-3 bg-muted/40 border ${
+                        errors.email ? 'border-destructive' : 'border-input focus:border-primary'
+                      } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                     />
                   </div>
                   {errors.email && <p className="mt-1 text-[11px] text-destructive">{errors.email.message}</p>}
                 </div>
 
-                {/* Password and Confirm Password */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-foreground mb-1">Password</label>
@@ -504,8 +305,9 @@ export default function RegisterPage() {
                         type={showPassword ? 'text' : 'password'}
                         placeholder="••••••••••••"
                         {...register('password')}
-                        className={`w-full h-10 pl-10 pr-9 bg-muted/40 border ${errors.password ? 'border-destructive' : 'border-input focus:border-primary'
-                          } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
+                        className={`w-full h-10 pl-10 pr-9 bg-muted/40 border ${
+                          errors.password ? 'border-destructive' : 'border-input focus:border-primary'
+                        } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                       />
                       <button
                         type="button"
@@ -526,8 +328,9 @@ export default function RegisterPage() {
                         type={showConfirmPassword ? 'text' : 'password'}
                         placeholder="••••••••••••"
                         {...register('confirm_password')}
-                        className={`w-full h-10 pl-10 pr-9 bg-muted/40 border ${errors.confirm_password ? 'border-destructive' : 'border-input focus:border-primary'
-                          } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
+                        className={`w-full h-10 pl-10 pr-9 bg-muted/40 border ${
+                          errors.confirm_password ? 'border-destructive' : 'border-input focus:border-primary'
+                        } rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all`}
                       />
                       <button
                         type="button"
@@ -546,34 +349,41 @@ export default function RegisterPage() {
                   </p>
                 )}
 
-                {/* Password Strength Indicator */}
                 {passwordVal && (
                   <div className="space-y-1.5 pt-1">
                     <div className="flex gap-1 h-1">
                       {[1, 2, 3, 4].map((step) => (
                         <div
                           key={step}
-                          className={`flex-1 rounded-full transition-all duration-300 ${passwordScore >= step
-                            ? passwordScore <= 2
-                              ? 'bg-destructive'
-                              : passwordScore === 3
-                                ? 'bg-amber-500'
-                                : 'bg-emerald-500'
-                            : 'bg-muted'
-                            }`}
+                          className={`flex-1 rounded-full transition-all duration-300 ${
+                            passwordScore >= step
+                              ? passwordScore <= 2
+                                ? 'bg-destructive'
+                                : passwordScore === 3
+                                  ? 'bg-amber-500'
+                                  : 'bg-emerald-500'
+                              : 'bg-muted'
+                          }`}
                         />
                       ))}
                     </div>
                     <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
                       <span>Strength</span>
-                      <span className={passwordScore === 4 ? 'text-emerald-500 dark:text-emerald-400 font-bold' : passwordScore >= 2 ? 'text-amber-500 dark:text-amber-400' : 'text-destructive'}>
+                      <span
+                        className={
+                          passwordScore === 4
+                            ? 'text-emerald-500 dark:text-emerald-400 font-bold'
+                            : passwordScore >= 2
+                              ? 'text-amber-500 dark:text-amber-400'
+                              : 'text-destructive'
+                        }
+                      >
                         {passwordScore === 4 ? 'Strong' : passwordScore >= 2 ? 'Medium' : 'Weak'}
                       </span>
                     </div>
                   </div>
                 )}
 
-                {/* Terms Agreement */}
                 <div className="pt-2">
                   <label className="flex items-start gap-2.5 cursor-pointer">
                     <input
@@ -606,7 +416,6 @@ export default function RegisterPage() {
                   )}
                 </div>
 
-                {/* Submit Button */}
                 <button
                   type="submit"
                   disabled={isSubmitting}
@@ -626,7 +435,6 @@ export default function RegisterPage() {
                 </button>
               </form>
 
-              {/* Bottom Link */}
               <div className="mt-6 text-center">
                 <p className="text-xs text-muted-foreground">
                   Already have an account?{' '}
@@ -636,17 +444,14 @@ export default function RegisterPage() {
                 </p>
               </div>
             </div>
-
           </div>
         )}
       </main>
 
-      {/* Legal Modal */}
       {legalModal && (
         <LegalModal isOpen={true} type={legalModal} onClose={() => setLegalModal(null)} />
       )}
 
-      {/* ── Footer ─────────────────────────────────────────────────── */}
       <footer className="w-full py-4 text-center text-xs text-muted-foreground border-t border-border flex items-center justify-center gap-2">
         <a
           href={BRAND_CONFIG.organization.url}
@@ -657,7 +462,18 @@ export default function RegisterPage() {
         >
           <BrandLogo variant="org" size="xs" />
         </a>
-        <span>&copy; {new Date().getFullYear()} {BRAND_CONFIG.name}. A flagship product of <a href={BRAND_CONFIG.organization.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground hover:text-primary transition-colors">{BRAND_CONFIG.organization.name}</a>.</span>
+        <span>
+          &copy; {new Date().getFullYear()} {BRAND_CONFIG.name}. A flagship product of{' '}
+          <a
+            href={BRAND_CONFIG.organization.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-foreground hover:text-primary transition-colors"
+          >
+            {BRAND_CONFIG.organization.name}
+          </a>
+          .
+        </span>
       </footer>
     </div>
   );

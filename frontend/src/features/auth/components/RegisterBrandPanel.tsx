@@ -1,0 +1,83 @@
+'use client';
+
+import { School, GraduationCap, Check } from 'lucide-react';
+import { getInitials } from '@/lib/utils';
+import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
+
+interface RegisterBrandPanelProps {
+  firstName: string;
+  lastName: string;
+  university: string;
+}
+
+export function RegisterBrandPanel({ firstName, lastName, university }: RegisterBrandPanelProps) {
+  return (
+    <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border border-primary/20 relative overflow-hidden">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <BrandLogo variant="full" size="sm" subtext="Campus Mesh" />
+          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 dark:text-emerald-400 text-xs font-semibold">
+            Free Student Tier
+          </span>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-muted/40 border border-primary/30 shadow-xl space-y-4 relative overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-bold flex items-center gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5 text-primary" />
+              Student Identity Pass
+            </span>
+            <span className="text-[10px] font-bold text-emerald-500 dark:text-emerald-400 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              NEW MEMBER
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-amber-600 flex items-center justify-center font-bold text-primary-foreground text-base shadow-md shrink-0">
+              {getInitials(`${firstName} ${lastName}`) || 'PH'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="text-sm font-bold text-foreground truncate">
+                {firstName || lastName ? `${firstName} ${lastName}`.trim() : 'Your Student Name'}
+              </h4>
+              <p className="text-xs text-primary/90 truncate flex items-center gap-1 mt-0.5">
+                <School className="w-3.5 h-3.5 shrink-0" />
+                <span>{university || 'Your University / Campus'}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-border flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+            <span>ID: VERIFIED-ACADEMIC</span>
+            <span className="text-emerald-500 dark:text-emerald-400">STATUS: ACTIVE</span>
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pt-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
+            <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>Recruit teammates from university campuses</span>
+          </div>
+          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
+            <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>LiveKit SFU video rooms with screen sharing</span>
+          </div>
+          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
+            <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>Groq &amp; Gemini AI project copilot</span>
+          </div>
+          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
+            <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>Dedicated squad workspaces and sprint tracking</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-6 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
+        <span>Free for students</span>
+        <span className="text-primary font-semibold">{BRAND_CONFIG.name} {BRAND_CONFIG.version}</span>
+      </div>
+    </div>
+  );
+}
