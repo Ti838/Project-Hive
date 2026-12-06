@@ -83,7 +83,7 @@ export function LegalModal({ isOpen, onClose, type }: LegalModalProps) {
                   {title}
                 </h2>
                 <p className="text-[11px] text-muted-foreground">
-                  Official {BRAND_CONFIG.name} Legal Framework • Version {BRAND_CONFIG.version}
+                  Official {BRAND_CONFIG.name} Legal Framework
                 </p>
               </div>
             </div>

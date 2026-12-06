@@ -14,8 +14,8 @@ interface RegisterBrandPanelProps {
 
 export function RegisterBrandPanel({ firstName, lastName, university }: RegisterBrandPanelProps) {
   return (
-    <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border border-primary/20 relative overflow-hidden">
-      <div className="space-y-6">
+    <div className="h-full flex flex-col justify-between p-6 xl:p-7 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border border-primary/20 relative overflow-hidden">
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
           <BrandLogo variant="full" size="sm" subtext="Campus Mesh" />
           <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 dark:text-emerald-400 text-xs font-semibold">
@@ -23,7 +23,7 @@ export function RegisterBrandPanel({ firstName, lastName, university }: Register
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-muted/40 border border-primary/30 shadow-xl space-y-4 relative overflow-hidden">
+        <div className="p-4 rounded-2xl bg-muted/40 border border-primary/30 shadow-xl space-y-3 relative overflow-hidden">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-bold flex items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5 text-primary" />
@@ -56,7 +56,7 @@ export function RegisterBrandPanel({ firstName, lastName, university }: Register
           </div>
         </div>
 
-        <div className="space-y-2.5 pt-2 text-xs text-muted-foreground">
+        <div className="space-y-2 pt-1 text-xs text-muted-foreground">
           <div className="flex items-center gap-2.5 p-2 rounded-xl bg-muted/50">
             <Check className="w-4 h-4 text-emerald-500 shrink-0" />
             <span>Recruit teammates from university campuses</span>
@@ -76,9 +76,9 @@ export function RegisterBrandPanel({ firstName, lastName, university }: Register
         </div>
       </div>
 
-      <div className="pt-6 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
+      <div className="pt-4 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
         <span>Free for students</span>
-        <span className="text-primary font-semibold">{BRAND_CONFIG.name} {BRAND_CONFIG.version}</span>
+        <span className="text-primary font-semibold">{BRAND_CONFIG.name}</span>
       </div>
     </div>
   );
