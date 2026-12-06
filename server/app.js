@@ -78,6 +78,8 @@ const corsOptions = {
     'Origin',
     'cf-turnstile-response',
     'x-turnstile-token',
+    'x-device-model',
+    'x-device-gpu',
   ],
   exposedHeaders: ['Set-Cookie'],
   optionsSuccessStatus: 204,

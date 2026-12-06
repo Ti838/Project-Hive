@@ -135,8 +135,9 @@ export async function request<T = unknown>(
     try {
       const telemetry = getCachedDeviceTelemetry();
       if (telemetry) {
-        if (telemetry.deviceModel) headers['x-device-model'] = telemetry.deviceModel;
-        if (telemetry.gpuRenderer) headers['x-device-gpu'] = telemetry.gpuRenderer;
+        const cleanHeader = (val: string) => val.replace(/[^\x20-\x7E]/g, '').slice(0, 200);
+        if (telemetry.deviceModel) headers['x-device-model'] = cleanHeader(telemetry.deviceModel);
+        if (telemetry.gpuRenderer) headers['x-device-gpu'] = cleanHeader(telemetry.gpuRenderer);
       }
     } catch { /* non-fatal telemetry lookup */ }
   }

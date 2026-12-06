@@ -151,6 +151,12 @@ test('adminAuthMiddleware allows verified root .env admin tokens and blocks forg
   }
 });
 
+test('CORS allowedHeaders permit admin device telemetry headers', () => {
+  const appSource = readFileSync(new URL('../../app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /'x-device-model'/);
+  assert.match(appSource, /'x-device-gpu'/);
+});
+
 test('every public table in the schema explicitly enables row-level security', () => {
   const schema = readFileSync(new URL('../../database/schema.sql', import.meta.url), 'utf8');
   const tables = [...schema.matchAll(/^CREATE TABLE IF NOT EXISTS "public"\."([^"]+)"/gm)]
