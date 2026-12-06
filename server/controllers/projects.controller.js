@@ -48,10 +48,11 @@ export async function submitProject(req, res, next) {
 
 export async function getProjects(req, res, next) {
   try {
-    const { skip = 0, limit = 20, search, sortBy = 'newest', category } = req.query;
+    const { skip = 0, limit = 20, search, sortBy = 'newest', category, owner_id, ownerId } = req.query;
+    const resolvedOwnerId = owner_id || ownerId;
 
     // Fast-path: Check Redis/Memory cache for unauthenticated public listing
-    const isPublicQuery = !req.user && !search;
+    const isPublicQuery = !req.user && !search && !resolvedOwnerId;
     const cacheKey = `projects:public:${skip}:${limit}:${sortBy}:${category || 'all'}`;
     if (isPublicQuery) {
       const cached = await cacheService.get(cacheKey);
@@ -63,6 +64,9 @@ export async function getProjects(req, res, next) {
       .select('*, owner:owner_id(id, first_name, last_name, avatar, avatar_color, university)', { count: 'exact' })
       .eq('status', 'active');
 
+    if (resolvedOwnerId) {
+      q = q.eq('owner_id', resolvedOwnerId);
+    }
     if (search) { const s = sanitizeSearch(search); if (s) q = q.or(`title.ilike.%${s}%,description.ilike.%${s}%`); }
     if (category && category !== 'all' && category !== 'All') q = q.eq('category', category);
 

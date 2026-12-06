@@ -76,8 +76,10 @@ export async function deleteOwnAccount(req, res, next) {
 
     console.log(`[ProjectHive] Deleting user account ${id} and performing data cleanup...`);
 
-    await supabaseAdmin.from('skill_endorsements').delete().eq('endorser_id', id);
-    await supabaseAdmin.from('skills').delete().eq('user_id', id);
+    await supabaseAdmin
+      .from('skill_endorsements')
+      .delete()
+      .or(`endorsed_by.eq.${id},user_id.eq.${id}`);
 
     await supabaseAdmin.from('friends').delete().or(`user_id.eq.${id},friend_id.eq.${id}`);
     await supabaseAdmin.from('friend_requests').delete().or(`from_user_id.eq.${id},to_user_id.eq.${id}`);

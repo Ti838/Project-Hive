@@ -3,19 +3,45 @@
 import { supabaseAdmin } from '../config/supabase.js';
 import { toClient } from './users.shared.js';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function getSkillName(skill) {
+  if (typeof skill === 'string') return skill.trim();
+  if (skill && typeof skill === 'object' && skill.name) return String(skill.name).trim();
+  return '';
+}
+
+function normalizeSkillsList(rawSkills) {
+  if (!Array.isArray(rawSkills)) return [];
+  return rawSkills
+    .map((s) => {
+      if (typeof s === 'string') {
+        const clean = s.trim();
+        return clean || null;
+      }
+      if (s && typeof s === 'object' && s.name) {
+        const cleanName = String(s.name).trim();
+        if (!cleanName) return null;
+        return { ...s, name: cleanName, level: s.level || 'intermediate' };
+      }
+      return null;
+    })
+    .filter(Boolean);
+}
+
 export async function updateSkills(req, res, next) {
   try {
     const userId = req.user.id;
-    const { skills } = req.body;
+    const normalized = normalizeSkillsList(req.body?.skills);
 
-    await supabaseAdmin.from('skills').delete().eq('user_id', userId);
+    const { data: user, error } = await supabaseAdmin
+      .from('users')
+      .update({ skills: normalized })
+      .eq('id', userId)
+      .select('*')
+      .single();
 
-    if (skills && skills.length > 0) {
-      const skillRows = skills.map(s => ({ user_id: userId, name: s.name, level: s.level || 'intermediate' }));
-      await supabaseAdmin.from('skills').insert(skillRows);
-    }
-
-    const { data: user } = await supabaseAdmin.from('users').select('*').eq('id', userId).single();
+    if (error) throw error;
     res.json({ message: 'Skills updated', user: toClient(user) });
   } catch (err) {
     next(err);
@@ -25,15 +51,32 @@ export async function updateSkills(req, res, next) {
 export async function addSkill(req, res, next) {
   try {
     const userId = req.user.id;
-    const { name, level = 'intermediate' } = req.body;
+    const cleanName = String(req.body?.name || '').trim();
+    const level = req.body?.level || 'intermediate';
 
-    const { data: existing } = await supabaseAdmin
-      .from('skills').select('id').eq('user_id', userId).ilike('name', name).single();
+    if (!cleanName) return res.status(400).json({ error: 'Skill name is required' });
 
-    if (existing) return res.status(400).json({ error: 'Skill already added' });
+    const { data: existingUser, error: fetchErr } = await supabaseAdmin
+      .from('users')
+      .select('skills')
+      .eq('id', userId)
+      .single();
 
-    await supabaseAdmin.from('skills').insert({ user_id: userId, name, level });
-    const { data: user } = await supabaseAdmin.from('users').select('*').eq('id', userId).single();
+    if (fetchErr) throw fetchErr;
+
+    const currentSkills = Array.isArray(existingUser?.skills) ? existingUser.skills : [];
+    const duplicate = currentSkills.some((s) => getSkillName(s).toLowerCase() === cleanName.toLowerCase());
+    if (duplicate) return res.status(400).json({ error: 'Skill already added' });
+
+    const updatedSkills = [...currentSkills, { name: cleanName, level, endorsements: 0 }];
+    const { data: user, error } = await supabaseAdmin
+      .from('users')
+      .update({ skills: updatedSkills })
+      .eq('id', userId)
+      .select('*')
+      .single();
+
+    if (error) throw error;
     res.json({ message: 'Skill added', user: toClient(user) });
   } catch (err) {
     next(err);
@@ -43,10 +86,27 @@ export async function addSkill(req, res, next) {
 export async function removeSkill(req, res, next) {
   try {
     const userId = req.user.id;
-    const { skillName } = req.body;
+    const targetName = String(req.body?.skillName || '').trim().toLowerCase();
 
-    await supabaseAdmin.from('skills').delete().eq('user_id', userId).eq('name', skillName);
-    const { data: user } = await supabaseAdmin.from('users').select('*').eq('id', userId).single();
+    const { data: existingUser, error: fetchErr } = await supabaseAdmin
+      .from('users')
+      .select('skills')
+      .eq('id', userId)
+      .single();
+
+    if (fetchErr) throw fetchErr;
+
+    const currentSkills = Array.isArray(existingUser?.skills) ? existingUser.skills : [];
+    const updatedSkills = currentSkills.filter((s) => getSkillName(s).toLowerCase() !== targetName);
+
+    const { data: user, error } = await supabaseAdmin
+      .from('users')
+      .update({ skills: updatedSkills })
+      .eq('id', userId)
+      .select('*')
+      .single();
+
+    if (error) throw error;
     res.json({ message: 'Skill removed', user: toClient(user) });
   } catch (err) {
     next(err);
@@ -61,34 +121,111 @@ export async function endorseSkill(req, res, next) {
 
     if (endorserId === userId) return res.status(400).json({ error: 'You cannot endorse your own skills' });
 
-    const { data: skill } = await supabaseAdmin
-      .from('skills').select('id, endorsements').eq('id', skillId).eq('user_id', userId).single();
-    if (!skill) return res.status(404).json({ error: 'Skill not found' });
+    const rawSkillParam = decodeURIComponent(skillId || '').trim();
+    if (!rawSkillParam) return res.status(404).json({ error: 'Skill not found' });
 
-    const { data: existing } = await supabaseAdmin
-      .from('skill_endorsements').select('id').eq('skill_id', skillId).eq('endorser_id', endorserId).maybeSingle();
+    const { data: targetUser, error: userErr } = await supabaseAdmin
+      .from('users')
+      .select('id, skills')
+      .eq('id', userId)
+      .maybeSingle();
 
-    if (existing) {
-      await supabaseAdmin.from('skill_endorsements').delete().eq('id', existing.id);
-      const newCount = Math.max(0, (skill.endorsements || 0) - 1);
-      await supabaseAdmin.from('skills').update({ endorsements: newCount }).eq('id', skillId);
-      return res.json({ endorsed: false, endorsements: newCount });
+    if (userErr) throw userErr;
+    if (!targetUser) return res.status(404).json({ error: 'User not found' });
+
+    let catalogSkill = null;
+    if (UUID_RE.test(rawSkillParam)) {
+      const { data } = await supabaseAdmin
+        .from('skills')
+        .select('id, name')
+        .eq('id', rawSkillParam)
+        .maybeSingle();
+      catalogSkill = data;
     }
 
-    await supabaseAdmin.from('skill_endorsements').insert({ skill_id: skillId, endorser_id: endorserId });
-    const newCount = (skill.endorsements || 0) + 1;
-    await supabaseAdmin.from('skills').update({ endorsements: newCount }).eq('id', skillId);
+    const userSkills = Array.isArray(targetUser.skills) ? [...targetUser.skills] : [];
+    const lookupName = (catalogSkill?.name || rawSkillParam).toLowerCase();
+    const matchIndex = userSkills.findIndex((s) => (
+      (s && typeof s === 'object' && s.id && s.id === rawSkillParam)
+      || getSkillName(s).toLowerCase() === lookupName
+    ));
 
-    const { data: endorser } = await supabaseAdmin.from('users').select('first_name, last_name').eq('id', endorserId).single();
-    await supabaseAdmin.from('notifications').insert({
-      user_id: userId,
-      type: 'skill_endorsed',
-      title: 'Skill Endorsed!',
-      message: `${endorser?.first_name} ${endorser?.last_name} endorsed your skill`,
-      data: { skillId, endorserId },
-    });
+    if (matchIndex === -1 && !catalogSkill) {
+      return res.status(404).json({ error: 'Skill not found' });
+    }
 
-    res.json({ endorsed: true, endorsements: newCount });
+    const matchedName = matchIndex !== -1 ? getSkillName(userSkills[matchIndex]) : catalogSkill.name;
+    if (!catalogSkill) {
+      const { data: byName } = await supabaseAdmin
+        .from('skills')
+        .select('id, name')
+        .ilike('name', matchedName)
+        .maybeSingle();
+
+      if (byName) {
+        catalogSkill = byName;
+      } else {
+        const { data: created, error: createErr } = await supabaseAdmin
+          .from('skills')
+          .insert({ name: matchedName })
+          .select('id, name')
+          .single();
+        if (createErr) throw createErr;
+        catalogSkill = created;
+      }
+    }
+
+    const { data: existing } = await supabaseAdmin
+      .from('skill_endorsements')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('skill_id', catalogSkill.id)
+      .eq('endorsed_by', endorserId)
+      .maybeSingle();
+
+    let endorsed = false;
+    if (existing) {
+      await supabaseAdmin.from('skill_endorsements').delete().eq('id', existing.id);
+    } else {
+      const { error: insertErr } = await supabaseAdmin
+        .from('skill_endorsements')
+        .insert({ user_id: userId, skill_id: catalogSkill.id, endorsed_by: endorserId });
+      if (insertErr) throw insertErr;
+      endorsed = true;
+    }
+
+    const { count } = await supabaseAdmin
+      .from('skill_endorsements')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('skill_id', catalogSkill.id);
+
+    const newCount = count || 0;
+    if (matchIndex !== -1) {
+      const currentEntry = userSkills[matchIndex];
+      userSkills[matchIndex] = typeof currentEntry === 'object'
+        ? { ...currentEntry, name: matchedName, endorsements: newCount }
+        : { name: matchedName, level: 'intermediate', endorsements: newCount };
+      await supabaseAdmin.from('users').update({ skills: userSkills }).eq('id', userId);
+    }
+
+    if (endorsed) {
+      const { data: endorser } = await supabaseAdmin
+        .from('users')
+        .select('first_name, last_name')
+        .eq('id', endorserId)
+        .maybeSingle();
+
+      await supabaseAdmin.from('notifications').insert({
+        user_id: userId,
+        type: 'skill_endorsed',
+        title: 'Skill Endorsed!',
+        message: `${endorser?.first_name || 'A teammate'} ${endorser?.last_name || ''} endorsed your ${matchedName} skill`.trim(),
+        data: { skillId: catalogSkill.id, skillName: matchedName, endorserId },
+      });
+    }
+
+    res.json({ endorsed, endorsements: newCount });
   } catch (err) {
     next(err);
   }

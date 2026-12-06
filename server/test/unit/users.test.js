@@ -10,7 +10,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
 const [
   { sanitizeSearch, sanitizeUser, toClient, maskIp },
   { deleteOwnAccount, changePassword },
-  { endorseSkill },
+  { endorseSkill, addSkill },
   usersControllerFacade,
 ] = await Promise.all([
   import('../../controllers/users.shared.js'),
@@ -137,4 +137,17 @@ test('changePassword validates missing and short passwords with HTTP 400', async
   const resShort = createResponse();
   await changePassword({ user: { id: 'u1' }, body: { currentPassword: 'old', newPassword: 'short' } }, resShort, () => {});
   assert.equal(resShort.statusCode, 400);
+});
+
+test('addSkill rejects missing or whitespace skill name with HTTP 400', async () => {
+  const res = createResponse();
+  await addSkill({ user: { id: 'u1' }, body: { name: '   ' } }, res, () => {});
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /skill name is required/i);
+});
+
+test('endorseSkill rejects blank skillId with HTTP 404', async () => {
+  const res = createResponse();
+  await endorseSkill({ user: { id: 'u1' }, params: { userId: 'u2', skillId: '   ' } }, res, () => {});
+  assert.equal(res.statusCode, 404);
 });

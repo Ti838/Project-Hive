@@ -177,17 +177,23 @@ export async function updateProfile(req, res, next) {
     if (isPublic !== undefined) updates.is_public = isPublic;
 
     if (skills !== undefined) {
-      await supabaseAdmin.from('skills').delete().eq('user_id', userId);
-      if (skills && skills.length > 0) {
-        const skillRows = skills.map(s => ({
-          user_id: userId,
-          name: typeof s === 'string' ? s : (s.name || ''),
-          level: s.level || 'intermediate',
-        })).filter(s => s.name);
-        if (skillRows.length > 0) {
-          await supabaseAdmin.from('skills').insert(skillRows);
-        }
-      }
+      const normalizedSkills = Array.isArray(skills)
+        ? skills
+            .map((s) => {
+              if (typeof s === 'string') {
+                const clean = s.trim();
+                return clean || null;
+              }
+              if (s && typeof s === 'object' && s.name) {
+                const cleanName = String(s.name).trim();
+                if (!cleanName) return null;
+                return { ...s, name: cleanName, level: s.level || 'intermediate' };
+              }
+              return null;
+            })
+            .filter(Boolean)
+        : [];
+      updates.skills = normalizedSkills;
     }
 
     const { data: existing } = await supabaseAdmin
@@ -204,7 +210,7 @@ export async function updateProfile(req, res, next) {
     }
 
     const merged = { ...existing, ...updates };
-    const finalSkills = skills !== undefined ? skills : (existing?.skills || []);
+    const finalSkills = updates.skills !== undefined ? updates.skills : (existing?.skills || []);
     const fields = [
       merged.first_name && merged.last_name,
       merged.avatar || merged.avatar_color,

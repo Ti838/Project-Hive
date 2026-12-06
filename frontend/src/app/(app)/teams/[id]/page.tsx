@@ -63,15 +63,20 @@ export default function TeamWorkspacePage() {
   const socket = useSocket({
     onMessage: (msg: any) => {
       if (msg.roomId === teamId || msg.roomId === `team:${teamId}` || msg.room_id === teamId) {
-        setMessages((prev) => [...prev, {
-          id: msg.id,
-          room_id: teamId,
-          sender_id: msg.sender?.id || msg.sender_id,
-          content: msg.content,
-          type: msg.type || 'text',
-          created_at: msg.createdAt || msg.created_at || new Date().toISOString(),
-          sender: msg.sender,
-        }]);
+        setMessages((prev) => {
+          if (msg.id && prev.some((existing) => existing.id === msg.id)) {
+            return prev;
+          }
+          return [...prev, {
+            id: msg.id,
+            room_id: teamId,
+            sender_id: msg.sender?.id || msg.sender_id,
+            content: msg.content,
+            type: msg.type || 'text',
+            created_at: msg.createdAt || msg.created_at || new Date().toISOString(),
+            sender: msg.sender,
+          }];
+        });
       }
     },
   });
@@ -116,6 +121,23 @@ export default function TeamWorkspacePage() {
   }, [isLeader, loadRequests]);
 
   useEffect(() => {
+    if (!teamId || !isMember) return;
+    let active = true;
+    api.messages.getTeamMessages(teamId, 50, 0)
+      .then((res) => {
+        if (!active || !res) return;
+        const list = Array.isArray(res.messages) ? res.messages : [];
+        setMessages(list);
+      })
+      .catch((err) => {
+        console.warn('Could not load team chat history:', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [teamId, isMember]);
+
+  useEffect(() => {
     if (!socket.socket || !teamId || !isMember) return;
 
     socket.socket.emit('join:room', { roomId: teamId });
@@ -156,17 +178,42 @@ export default function TeamWorkspacePage() {
       content = JSON.stringify({ type: 'image', url: imageAttachment, caption: content });
     }
 
-    socket.socket?.emit('message:send', {
-      teamId,
-      roomId: teamId,
-      content,
-      type,
-    });
+    try {
+      if (socket.socket?.connected) {
+        socket.socket.emit('message:send', {
+          teamId,
+          roomId: teamId,
+          content,
+          type,
+        });
+      } else {
+        const sent = await api.messages.sendTeamMessage({
+          roomId: teamId,
+          content,
+          type,
+        });
+        if (sent && !sent.error && sent.id) {
+          const normalizedMsg: Message = {
+            id: sent.id,
+            room_id: sent.room_id || teamId,
+            sender_id: sent.sender_id,
+            content: sent.content,
+            type: sent.type || 'text',
+            created_at: sent.created_at || new Date().toISOString(),
+            sender: sent.sender,
+          };
+          setMessages((prev) => (prev.some((m) => m.id === normalizedMsg.id) ? prev : [...prev, normalizedMsg]));
+        }
+      }
 
-    setInputMessage('');
-    setImageAttachment(null);
-    setShowEmojiPicker(false);
-    setSendingMessage(false);
+      setInputMessage('');
+      setImageAttachment(null);
+      setShowEmojiPicker(false);
+    } catch (err) {
+      console.error('Failed to send team message:', err);
+    } finally {
+      setSendingMessage(false);
+    }
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
