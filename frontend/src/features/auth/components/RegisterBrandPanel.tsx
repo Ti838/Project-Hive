@@ -4,7 +4,8 @@
 
 import { School, GraduationCap, Check } from 'lucide-react';
 import { getInitials } from '@/lib/utils';
-import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
+import { BrandLogo } from '@/components/brand';
+import { useBrandStore } from '@/lib/brandConfig';
 
 interface RegisterBrandPanelProps {
   firstName: string;
@@ -13,6 +14,7 @@ interface RegisterBrandPanelProps {
 }
 
 export function RegisterBrandPanel({ firstName, lastName, university }: RegisterBrandPanelProps) {
+  const brand = useBrandStore((state) => state.brand);
   return (
     <div className="h-full flex flex-col justify-between p-4 xl:p-5 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border border-primary/20 relative overflow-hidden">
       <div className="space-y-2.5">
@@ -78,7 +80,7 @@ export function RegisterBrandPanel({ firstName, lastName, university }: Register
 
       <div className="pt-2 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
         <span>Free for students</span>
-        <span className="text-primary font-semibold">{BRAND_CONFIG.name}</span>
+        <span className="text-primary font-semibold">{brand.name}</span>
       </div>
     </div>
   );

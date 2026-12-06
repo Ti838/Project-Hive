@@ -28,7 +28,8 @@ import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
 import { getExactDeviceDetails } from '@/lib/deviceFingerprint';
 import { LegalModal } from '@/components/legal/LegalModal';
-import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
+import { BrandLogo } from '@/components/brand';
+import { useBrandStore } from '@/lib/brandConfig';
 import { RegisterBrandPanel } from './RegisterBrandPanel';
 import { RegisterVerificationPending } from './RegisterVerificationPending';
 import { UniversityPicker } from './UniversityPicker';
@@ -115,6 +116,7 @@ function GoogleIcon() {
 }
 
 export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
+  const brand = useBrandStore((state) => state.brand);
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [direction, setDirection] = useState(initialMode === 'signup' ? 1 : -1);
   const [showSignInPass, setShowSignInPass] = useState(false);
@@ -370,7 +372,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
 
                     <div className="pt-2 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
                       <span>Verified student network</span>
-                      <span className="text-primary font-semibold">{BRAND_CONFIG.name}</span>
+                      <span className="text-primary font-semibold">{brand.name}</span>
                     </div>
                   </motion.div>
                 ) : (
@@ -590,7 +592,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                       <div className="mb-2">
                         <h1 className="text-xl font-extrabold text-foreground tracking-tight">Create Your Account</h1>
                         <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                          Join {BRAND_CONFIG.name} to find your squad, build your capstone, and ship your future.
+                          Join {brand.name} to find your squad, build your capstone, and ship your future.
                         </p>
                       </div>
 
@@ -846,23 +848,23 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
 
       <footer className="w-full py-2 text-center text-xs text-muted-foreground border-t border-border flex items-center justify-center gap-2 shrink-0">
         <a
-          href={BRAND_CONFIG.organization.url}
+          href={brand.organization.url}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-          title={`${BRAND_CONFIG.organization.name} — ${BRAND_CONFIG.organization.tagline}`}
+          title={`${brand.organization.name} — ${brand.organization.tagline}`}
         >
           <BrandLogo variant="org" size="xs" />
         </a>
         <span>
-          &copy; {new Date().getFullYear()} {BRAND_CONFIG.name}. A flagship product of{' '}
+          &copy; {new Date().getFullYear()} {brand.name}. A flagship product of{' '}
           <a
-            href={BRAND_CONFIG.organization.url}
+            href={brand.organization.url}
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-foreground hover:text-primary transition-colors"
           >
-            {BRAND_CONFIG.organization.name}
+            {brand.organization.name}
           </a>
           .
         </span>

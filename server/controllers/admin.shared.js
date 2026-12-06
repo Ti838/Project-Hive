@@ -13,6 +13,81 @@ export const FLAGS = {
   aiReviewEnabled: true,
 };
 
+export const DEFAULT_BRANDING = {
+  name: 'ProjectHive',
+  nameHighlight: 'Hive',
+  shortName: 'Hive',
+  tagline: 'The University Collaboration Mesh',
+  dashboardBadge: 'Engineering Grid',
+  description:
+    'The all-in-one university incubation platform connecting student developers, designers, and researchers with Discord-grade squads, LiveKit SFU calling, and cascading AI assistance.',
+  logo: '/logo.png',
+  favicon: '/favicon.png',
+  orgName: 'BITA',
+  orgTagline: 'Building Ideas. Engineering the Future.',
+  orgUrl: 'https://bita-studio.vercel.app/',
+  orgLogo: '/bita-logo.png',
+};
+
+let BRANDING = { ...DEFAULT_BRANDING };
+
+export function sanitizeBrandAssetUrl(raw, fallback) {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('/')) return trimmed.slice(0, 500);
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.slice(0, 1000);
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(trimmed) && trimmed.length <= 2_500_000) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+function cleanText(raw, fallback, maxLen = 160) {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.replace(/[<>]/g, '').trim();
+  return cleaned ? cleaned.slice(0, maxLen) : fallback;
+}
+
+export function normalizeBranding(input = {}, base = DEFAULT_BRANDING) {
+  const src = input && typeof input === 'object' ? input : {};
+  const name = cleanText(src.name, base.name, 60);
+  const shortName = cleanText(src.shortName, name.slice(0, 24), 30);
+  const nameHighlight =
+    typeof src.nameHighlight === 'string'
+      ? src.nameHighlight.replace(/[<>]/g, '').trim().slice(0, 40)
+      : base.nameHighlight;
+  const orgUrlRaw = typeof src.orgUrl === 'string' ? src.orgUrl.trim() : '';
+  const orgUrl = /^https?:\/\//i.test(orgUrlRaw) ? orgUrlRaw.slice(0, 300) : base.orgUrl;
+
+  return {
+    name,
+    nameHighlight,
+    shortName,
+    tagline: cleanText(src.tagline, base.tagline, 140),
+    dashboardBadge:
+      typeof src.dashboardBadge === 'string'
+        ? src.dashboardBadge.replace(/[<>]/g, '').trim().slice(0, 80)
+        : base.dashboardBadge,
+    description: cleanText(src.description, base.description, 400),
+    logo: sanitizeBrandAssetUrl(src.logo, base.logo),
+    favicon: sanitizeBrandAssetUrl(src.favicon, base.favicon),
+    orgName: cleanText(src.orgName, base.orgName, 60),
+    orgTagline: cleanText(src.orgTagline, base.orgTagline, 140),
+    orgUrl,
+    orgLogo: sanitizeBrandAssetUrl(src.orgLogo, base.orgLogo),
+  };
+}
+
+export function getBranding() {
+  return { ...BRANDING };
+}
+
+export function setBranding(next) {
+  BRANDING = normalizeBranding(next, DEFAULT_BRANDING);
+  return getBranding();
+}
+
 export function sanitizeSearch(input) {
   if (!input || typeof input !== 'string') return '';
   // Strip SQL/filter-dangerous chars AND patterns that trigger Cloudflare WAF
@@ -24,6 +99,9 @@ export async function loadFlagsFromDB() {
     if (data) {
       data.forEach(row => {
         if (row.key in FLAGS) FLAGS[row.key] = row.value;
+        if (row.key === 'branding' && row.value && typeof row.value === 'object') {
+          setBranding(row.value);
+        }
       });
     }
   } catch (e) {

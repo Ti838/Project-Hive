@@ -5,12 +5,34 @@ import {
   Sliders,
   RefreshCw,
   Trash2,
+  Palette,
+  Upload,
+  RotateCcw,
+  Save,
+  Sparkles,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { SystemFlags, AdminHealth } from '@/types';
+import { SystemFlags } from '@/types';
+import { BRAND_CONFIG, useBrandStore, type RemoteBrandingPayload } from '@/lib/brandConfig';
+import { BrandLogo } from '@/components/brand';
 import { cn } from '@/lib/utils';
 
+const DEFAULT_FORM_BRANDING: RemoteBrandingPayload = {
+  name: BRAND_CONFIG.name,
+  nameHighlight: BRAND_CONFIG.nameHighlight,
+  shortName: BRAND_CONFIG.shortName,
+  tagline: BRAND_CONFIG.tagline,
+  dashboardBadge: BRAND_CONFIG.dashboardBadge,
+  description: BRAND_CONFIG.description,
+  logo: BRAND_CONFIG.assets.logo,
+  orgName: BRAND_CONFIG.organization.name,
+  orgTagline: BRAND_CONFIG.organization.tagline,
+  orgUrl: BRAND_CONFIG.organization.url,
+  orgLogo: BRAND_CONFIG.organization.logo,
+};
+
 export default function AdminSystemPage() {
+  const applyRemoteBranding = useBrandStore((state) => state.applyRemoteBranding);
   const [flags, setFlags] = useState<SystemFlags>({
     maintenanceMode: false,
     registrationEnabled: true,
@@ -19,7 +41,8 @@ export default function AdminSystemPage() {
     rateLimitStrict: false,
     aiReviewEnabled: true,
   });
-  const [health, setHealth] = useState<AdminHealth | null>(null);
+  const [brandingForm, setBrandingForm] = useState<RemoteBrandingPayload>(DEFAULT_FORM_BRANDING);
+  const [savingBranding, setSavingBranding] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingFlag, setSavingFlag] = useState<string | null>(null);
   const [cachePurging, setCachePurging] = useState(false);
@@ -28,16 +51,18 @@ export default function AdminSystemPage() {
   const fetchSystemData = async () => {
     try {
       setLoading(true);
-      const [flagsRes, healthRes] = await Promise.all([
+      const [flagsRes, brandingRes] = await Promise.all([
         api.admin.getSystemFlags().catch(() => ({ flags: null })),
-        api.admin.getHealth().catch(() => null),
+        api.admin.getBranding().catch(() => ({ ok: false, branding: null })),
       ]);
 
-      if (flagsRes && flagsRes.flags) {
-        setFlags(flagsRes.flags);
+      const rawFlags = (flagsRes as { flags?: SystemFlags } & Partial<SystemFlags>)?.flags || (flagsRes as Partial<SystemFlags>);
+      if (rawFlags && typeof rawFlags.registrationEnabled === 'boolean') {
+        setFlags(rawFlags as SystemFlags);
       }
-      if (healthRes) {
-        setHealth(healthRes);
+      if (brandingRes?.branding) {
+        setBrandingForm({ ...DEFAULT_FORM_BRANDING, ...brandingRes.branding });
+        applyRemoteBranding(brandingRes.branding);
       }
     } catch (err) {
       console.error('Failed to load system settings', err);
@@ -48,7 +73,45 @@ export default function AdminSystemPage() {
 
   useEffect(() => {
     fetchSystemData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleLogoFile = (field: 'logo' | 'orgLogo', file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+      setNotice('Please select a PNG, JPG, WebP, or GIF image.');
+      return;
+    }
+    if (file.size > 1_500_000) {
+      setNotice('Logo image must be under 1.5 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setBrandingForm((prev) => ({ ...prev, [field]: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBranding = async (payload: RemoteBrandingPayload = brandingForm) => {
+    try {
+      setSavingBranding(true);
+      const res = await api.admin.updateBranding(payload);
+      if (res?.branding) {
+        setBrandingForm({ ...DEFAULT_FORM_BRANDING, ...res.branding });
+        applyRemoteBranding(res.branding);
+        setNotice('Platform branding and logos updated live across all views.');
+        setTimeout(() => setNotice(null), 4000);
+      }
+    } catch (err) {
+      console.error('Failed to update branding', err);
+      setNotice('Failed to save branding changes.');
+    } finally {
+      setSavingBranding(false);
+    }
+  };
 
   const handleToggle = async (key: keyof SystemFlags) => {
     try {
@@ -225,6 +288,172 @@ export default function AdminSystemPage() {
               )}
             />
           </button>
+        </div>
+      </div>
+
+      {/* ─── White-Label Branding & Logo Customization ─────────────────── */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-card border border-border shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+          <div>
+            <h2 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+              <Palette className="w-4 h-4 text-primary" />
+              White-Label Branding &amp; Custom Logos
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Customize platform name, logo, dashboard workspace badge, and parent organization details globally without code changes.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleSaveBranding(DEFAULT_FORM_BRANDING)}
+              disabled={savingBranding}
+              className="px-3 py-2 rounded-xl border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSaveBranding(brandingForm)}
+              disabled={savingBranding}
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-sm"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingBranding ? 'Saving...' : 'Save Branding'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Live Preview Strip */}
+        <div className="p-4 rounded-xl bg-muted/40 border border-border flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <BrandLogo variant="full" size="md" subtext={brandingForm.tagline} />
+            <div className="h-6 w-px bg-border hidden sm:block" />
+            <BrandLogo variant="org" size="sm" withText subtext={brandingForm.orgTagline} />
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-border text-primary text-xs font-bold uppercase tracking-wider">
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
+            <span>
+              {brandingForm.dashboardBadge
+                ? `${brandingForm.name || BRAND_CONFIG.name} · ${brandingForm.dashboardBadge}`
+                : brandingForm.name || BRAND_CONFIG.name}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">Platform Name</label>
+            <input
+              type="text"
+              value={brandingForm.name || ''}
+              onChange={(e) => setBrandingForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="ProjectHive"
+              className="w-full h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">Highlighted Word</label>
+            <input
+              type="text"
+              value={brandingForm.nameHighlight || ''}
+              onChange={(e) => setBrandingForm((p) => ({ ...p, nameHighlight: e.target.value }))}
+              placeholder="Hive"
+              className="w-full h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">Dashboard Workspace Badge</label>
+            <input
+              type="text"
+              value={brandingForm.dashboardBadge || ''}
+              onChange={(e) => setBrandingForm((p) => ({ ...p, dashboardBadge: e.target.value }))}
+              placeholder="Engineering Grid"
+              className="w-full h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-3">
+            <label className="block text-xs font-semibold text-foreground mb-1">Platform Tagline</label>
+            <input
+              type="text"
+              value={brandingForm.tagline || ''}
+              onChange={(e) => setBrandingForm((p) => ({ ...p, tagline: e.target.value }))}
+              placeholder="The University Collaboration Mesh"
+              className="w-full h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-foreground mb-1">Platform Logo URL</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={brandingForm.logo || ''}
+                onChange={(e) => setBrandingForm((p) => ({ ...p, logo: e.target.value }))}
+                placeholder="/logo.png or https://..."
+                className="flex-1 h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+              />
+              <label className="px-3 h-9 rounded-xl border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5 text-primary" />
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  onChange={(e) => handleLogoFile('logo', e.target.files?.[0])}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">Organization Name</label>
+            <input
+              type="text"
+              value={brandingForm.orgName || ''}
+              onChange={(e) => setBrandingForm((p) => ({ ...p, orgName: e.target.value }))}
+              placeholder="BITA"
+              className="w-full h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-foreground mb-1">Organization Logo URL</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={brandingForm.orgLogo || ''}
+                onChange={(e) => setBrandingForm((p) => ({ ...p, orgLogo: e.target.value }))}
+                placeholder="/bita-logo.png or https://..."
+                className="flex-1 h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+              />
+              <label className="px-3 h-9 rounded-xl border border-input bg-card hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5 text-primary" />
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  onChange={(e) => handleLogoFile('orgLogo', e.target.files?.[0])}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">Organization URL</label>
+            <input
+              type="url"
+              value={brandingForm.orgUrl || ''}
+              onChange={(e) => setBrandingForm((p) => ({ ...p, orgUrl: e.target.value }))}
+              placeholder="https://bita-studio.vercel.app/"
+              className="w-full h-9 px-3 bg-muted/40 border border-input focus:border-primary rounded-xl text-xs text-foreground focus:outline-none"
+            />
+          </div>
         </div>
       </div>
 

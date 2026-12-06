@@ -2,7 +2,8 @@
 
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo } from '../services/socket.service.js';
-import { broadcastAdminUpdate, logAdminAction, FLAGS, getFlags } from './admin.shared.js';
+import { broadcastAdminUpdate, logAdminAction, FLAGS, getFlags, getBranding, setBranding, sanitizeBrandAssetUrl } from './admin.shared.js';
+import { uploadBase64ToStorage } from './users.shared.js';
 import { getRealClientIp, isPrivateIp } from '../utils/ipUtils.js';
 
 export async function getStats(req, res, next) {
@@ -393,6 +394,66 @@ export async function triggerBreakGlass(req, res, next) {
       message: 'Break-glass protocol executed successfully. All active sessions have been terminated.',
       timestamp: new Date().toISOString(),
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function getBrandingConfig(req, res) {
+  res.json({ ok: true, branding: getBranding() });
+}
+
+export async function updateBrandingConfig(req, res, next) {
+  try {
+    const payload = req.body?.branding && typeof req.body.branding === 'object' ? req.body.branding : req.body || {};
+    const nextInput = { ...getBranding(), ...payload };
+
+    const safeLogo = sanitizeBrandAssetUrl(nextInput.logo, getBranding().logo);
+    const safeOrgLogo = sanitizeBrandAssetUrl(nextInput.orgLogo, getBranding().orgLogo);
+
+    if (typeof safeLogo === 'string' && safeLogo.startsWith('data:image/')) {
+      nextInput.logo = await uploadBase64ToStorage(safeLogo, 'avatars', 'branding', 'platform_logo');
+    } else {
+      nextInput.logo = safeLogo;
+    }
+
+    if (typeof safeOrgLogo === 'string' && safeOrgLogo.startsWith('data:image/')) {
+      nextInput.orgLogo = await uploadBase64ToStorage(safeOrgLogo, 'avatars', 'branding', 'org_logo');
+    } else {
+      nextInput.orgLogo = safeOrgLogo;
+    }
+
+    const updatedBranding = setBranding(nextInput);
+
+    await supabaseAdmin.from('system_flags').upsert(
+      {
+        key: 'branding',
+        value: updatedBranding,
+        description: 'Customizable platform and organization branding',
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' }
+    );
+
+    broadcastAdminUpdate('UPDATE_BRANDING', `Updated branding (${updatedBranding.name})`, {
+      admin: req.user?.email,
+    });
+    await logAdminAction({
+      adminId: req.user?.id,
+      email: req.user?.email,
+      action: 'UPDATE_BRANDING',
+      targetType: 'system_flags',
+      targetId: 'branding',
+      details: { name: updatedBranding.name, dashboardBadge: updatedBranding.dashboardBadge },
+      req,
+    });
+
+    const io = getIo();
+    if (io) {
+      io.emit('branding:update', updatedBranding);
+    }
+
+    res.json({ ok: true, message: 'Platform branding updated', branding: updatedBranding });
   } catch (err) {
     next(err);
   }

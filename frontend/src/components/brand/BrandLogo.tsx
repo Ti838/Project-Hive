@@ -1,8 +1,10 @@
 'use client';
 
+// Dynamic brand logo and title mark backed by customizable Admin branding settings.
+
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { BRAND_CONFIG } from '@/lib/brandConfig';
+import { splitBrandTitle, useBrandStore } from '@/lib/brandConfig';
 import { cn } from '@/lib/utils';
 
 export interface BrandLogoProps {
@@ -38,12 +40,15 @@ export function BrandLogo({
   onClick,
   showOrgTag = false,
 }: BrandLogoProps) {
-  const [imageError, setImageError] = useState(false);
+  const brand = useBrandStore((state) => state.brand);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const sizeConfig = typeof size === 'string' ? SIZE_MAP[size] : SIZE_MAP.md;
 
   const isOrg = variant === 'org';
-  const logoSrc = isOrg ? BRAND_CONFIG.organization.logo : BRAND_CONFIG.assets.logo;
-  const brandAlt = isOrg ? BRAND_CONFIG.organization.name : BRAND_CONFIG.name;
+  const logoSrc = isOrg ? brand.organization.logo : brand.assets.logo;
+  const brandAlt = isOrg ? brand.organization.name : brand.name;
+  const titleParts = splitBrandTitle(brand.name, brand.nameHighlight);
+  const imageError = failedSrc === logoSrc;
 
   const content = (
     <div
@@ -63,7 +68,7 @@ export function BrandLogo({
             src={logoSrc}
             alt={brandAlt}
             className={cn('object-contain', sizeConfig.img)}
-            onError={() => setImageError(true)}
+            onError={() => setFailedSrc(logoSrc)}
           />
         ) : (
           /* Graceful Fallback SVG Hive Hexagon */
@@ -86,18 +91,18 @@ export function BrandLogo({
       {/* Brand Text Block */}
       {withText && (
         <div className="flex flex-col min-w-0">
-          <div className={cn('tracking-tight text-foreground flex items-center gap-1 leading-none', sizeConfig.text, textClassName)}>
+          <div className={cn('tracking-tight text-foreground flex items-center gap-0.5 leading-none', sizeConfig.text, textClassName)}>
             {isOrg ? (
-              <span>{BRAND_CONFIG.organization.name}</span>
+              <span>{brand.organization.name}</span>
             ) : (
               <>
-                <span>Project</span>
-                <span className="text-primary">{BRAND_CONFIG.nameHighlight}</span>
+                {titleParts.prefix && <span>{titleParts.prefix}</span>}
+                {titleParts.highlight && <span className="text-primary">{titleParts.highlight}</span>}
               </>
             )}
             {showOrgTag && !isOrg && (
               <span className="text-[10px] font-mono text-muted-foreground/70 font-normal ml-1">
-                by {BRAND_CONFIG.organization.name}
+                by {brand.organization.name}
               </span>
             )}
           </div>

@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { useAuthStore, useSocketStore } from '@/lib/store';
+import { useBrandStore, type RemoteBrandingPayload } from '@/lib/brandConfig';
 import { getAccessToken } from '@/lib/api';
 import type { SocketMessage, StatusUpdate, CallEvent } from '@/types';
 
@@ -189,6 +190,9 @@ export function useSocket(options: UseSocketOptions = {}) {
       optionsRef.current.onMessageDelivered?.(data);
     const onRelationshipUpdate = (data: Parameters<NonNullable<UseSocketOptions['onRelationshipUpdate']>>[0]) =>
       optionsRef.current.onRelationshipUpdate?.(data);
+    const onBrandingUpdate = (nextBrand: RemoteBrandingPayload) => {
+      useBrandStore.getState().applyRemoteBranding(nextBrand);
+    };
     const onPostNew = (data: Parameters<NonNullable<UseSocketOptions['onPostNew']>>[0]) =>
       optionsRef.current.onPostNew?.(data);
     const onPostReacted = (data: Parameters<NonNullable<UseSocketOptions['onPostReacted']>>[0]) =>
@@ -209,6 +213,7 @@ export function useSocket(options: UseSocketOptions = {}) {
     socket.on('error', onError);
     socket.on('status:update', onStatusUpdate);
     socket.on('user:status_changed', onUserStatusChanged);
+    socket.on('branding:update', onBrandingUpdate);
 
     if (optionsRef.current.onMessage) socket.on('message:received', onMessage);
     if (optionsRef.current.onIncomingCall) socket.on('call:incoming', onIncomingCall);
@@ -236,6 +241,7 @@ export function useSocket(options: UseSocketOptions = {}) {
       socket.off('error', onError);
       socket.off('status:update', onStatusUpdate);
       socket.off('user:status_changed', onUserStatusChanged);
+      socket.off('branding:update', onBrandingUpdate);
       socket.off('message:received', onMessage);
       socket.off('call:incoming', onIncomingCall);
       socket.off('user:typing', onTyping);

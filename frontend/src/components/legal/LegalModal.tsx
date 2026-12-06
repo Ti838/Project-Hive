@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Scale, ShieldCheck, ExternalLink } from 'lucide-react';
 import { TermsContent } from './TermsContent';
 import { PrivacyContent } from './PrivacyContent';
-import { BRAND_CONFIG } from '@/lib/brandConfig';
+import { useBrandStore } from '@/lib/brandConfig';
 
 interface LegalModalProps {
   isOpen: boolean;
@@ -15,6 +15,7 @@ interface LegalModalProps {
 }
 
 export function LegalModal({ isOpen, onClose, type }: LegalModalProps) {
+  const brand = useBrandStore((state) => state.brand);
   const modalRef = useRef<HTMLDivElement>(null);
 
   // Lock body scroll while modal is active
@@ -83,7 +84,7 @@ export function LegalModal({ isOpen, onClose, type }: LegalModalProps) {
                   {title}
                 </h2>
                 <p className="text-[11px] text-muted-foreground">
-                  Official {BRAND_CONFIG.name} Legal Framework
+                  Official {brand.name} Legal Framework
                 </p>
               </div>
             </div>

@@ -13,6 +13,7 @@ import type {
   UserStrike,
 } from '@/types';
 import { request } from './client';
+import type { RemoteBrandingPayload } from '@/lib/brandConfig';
 
 export const adminApi = {
   getStats: () => request<AdminStats>('/admin/stats'),
@@ -146,6 +147,12 @@ export const adminApi = {
     request<{ message: string; flags: SystemFlags }>('/admin/flags', {
       method: 'PATCH',
       body: JSON.stringify({ flags }),
+    }),
+  getBranding: () => request<{ ok: boolean; branding: RemoteBrandingPayload }>('/admin/branding'),
+  updateBranding: (branding: RemoteBrandingPayload) =>
+    request<{ ok: boolean; message: string; branding: RemoteBrandingPayload }>('/admin/branding', {
+      method: 'PATCH',
+      body: JSON.stringify({ branding }),
     }),
   getAuditLogs: (params?: { page?: number; limit?: number; action?: string; search?: string }) => {
     const q = new URLSearchParams();

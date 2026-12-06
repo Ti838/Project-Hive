@@ -15,7 +15,7 @@ import { displayName, timeAgo, getInitials, getAvatarColor, cn } from '@/lib/uti
 import type { Stats, Post, Team } from '@/types';
 import { useLocationIntelligence } from '@/hooks/useLocationIntelligence';
 import { LocationConsentModal } from '@/components/location/LocationConsentModal';
-import { BRAND_CONFIG } from '@/lib/brandConfig';
+import { useBrandStore } from '@/lib/brandConfig';
 
 // ─── Studio-Grade Metric Card (No Fake Data) ─────────────────────────────────
 function StatCard({
@@ -91,6 +91,7 @@ function QuickAction({
 
 export default function DashboardPage() {
   const { user } = useAuthStore();
+  const brand = useBrandStore((state) => state.brand);
   const location = useLocationIntelligence();
   const [stats, setStats] = useState<Stats | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -148,7 +149,7 @@ export default function DashboardPage() {
         <div className="space-y-2.5 max-w-xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full surface-glass border border-foreground/10 text-primary text-xs font-bold uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5 text-primary" />
-            <span>{BRAND_CONFIG.name} Engineering Grid</span>
+            <span>{brand.dashboardBadge ? `${brand.name} · ${brand.dashboardBadge}` : brand.name}</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground">
             Welcome back, <span className="text-primary">{user?.first_name ?? 'Student'}</span> 👋

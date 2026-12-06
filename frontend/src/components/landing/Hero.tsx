@@ -2,11 +2,12 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { BRAND_CONFIG } from '@/lib/brandConfig';
+import { useBrandStore } from '@/lib/brandConfig';
 import { ArrowRight, Users, CheckCircle2, ShieldCheck, Cpu } from 'lucide-react';
 import { HeroWorkspacePreview } from './HeroWorkspacePreview';
 
 export function Hero() {
+  const brand = useBrandStore((state) => state.brand);
   return (
     <section className="relative min-h-screen w-full flex flex-col items-center justify-start overflow-hidden pt-28 pb-20 px-4 sm:px-6 lg:px-8">
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -26,9 +27,9 @@ export function Hero() {
       <div className="relative z-10 max-w-5xl mx-auto flex flex-col items-center text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 backdrop-blur-md shadow-sm mb-6 transition-transform hover:scale-105 cursor-pointer">
           <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-xs font-semibold text-primary tracking-wide">{BRAND_CONFIG.name} is Live</span>
+          <span className="text-xs font-semibold text-primary tracking-wide">{brand.name} is Live</span>
           <span className="text-muted-foreground/60 text-xs">•</span>
-          <span className="text-xs text-muted-foreground hidden sm:inline">{BRAND_CONFIG.tagline}</span>
+          <span className="text-xs text-muted-foreground hidden sm:inline">{brand.tagline}</span>
           <ArrowRight className="w-3.5 h-3.5 text-primary" />
         </div>
 
