@@ -2,15 +2,14 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { verifyAccessToken } from '../utils/jwt.utils.js';
 
 export function hasAdminRole(role) {
-  return role === 'admin' || role === 'super_admin';
+  return role === 'admin' || role === 'super_admin' || role === 'moderator';
 }
 
 /**
- * Enterprise Live Database-Backed Admin Authentication Middleware
- * 
- * Verifies both valid JWT cryptographic signature AND performs real-time database
- * authorization lookup to ensure the account has active role === 'admin' and is not banned.
- * Eliminates stale JWT claims and privilege desynchronization vulnerabilities.
+ * Administrative Authentication Middleware
+ *
+ * Verifies JWT signature through the configured KeySigner and validates
+ * either the configured root .env admin identity or a live unbanned DB admin record.
  */
 export async function adminAuthMiddleware(req, res, next) {
   try {
@@ -37,22 +36,74 @@ export async function adminAuthMiddleware(req, res, next) {
     }
 
     const userId = decoded.id;
-    const userEmail = decoded.email;
+    const userEmail = (decoded.email || '').toLowerCase().trim();
+    const configuredAdminEmail = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
+    const isRootEnvAdmin = Boolean(
+      userId === 'admin' &&
+      decoded.type === 'admin_access' &&
+      configuredAdminEmail &&
+      userEmail === configuredAdminEmail
+    );
 
-    // Database lookup for live role and account status verification
-    let query = supabaseAdmin
-      .from('users')
-      .select('id, email, first_name, last_name, role, is_banned, is_verified, avatar, avatar_color');
+    if (isRootEnvAdmin) {
+      try {
+        const { data: syncedAdmin } = await supabaseAdmin
+          .from('users')
+          .select('id, email, first_name, last_name, role, is_banned, is_verified, avatar, avatar_color')
+          .eq('email', configuredAdminEmail)
+          .maybeSingle();
 
-    if (userId && userId !== 'admin') {
-      query = query.eq('id', userId);
-    } else if (userEmail) {
-      query = query.eq('email', userEmail.toLowerCase());
-    } else {
+        if (syncedAdmin) {
+          if (syncedAdmin.is_banned) {
+            return res.status(403).json({ error: 'Access Denied: Administrative account is restricted or suspended', code: 'ACCOUNT_SUSPENDED' });
+          }
+          if (!hasAdminRole(syncedAdmin.role)) {
+            return res.status(403).json({ error: 'Forbidden: Insufficient administrative role', code: 'ADMIN_CLEARANCE_REQUIRED' });
+          }
+          req.user = {
+            ...decoded,
+            id: syncedAdmin.id,
+            role: syncedAdmin.role,
+            email: syncedAdmin.email,
+            firstName: syncedAdmin.first_name,
+            lastName: syncedAdmin.last_name,
+          };
+          req.admin = syncedAdmin;
+          return next();
+        }
+      } catch {
+        /* fallback to verified root .env admin identity if DB lookup is unavailable */
+      }
+
+      req.user = {
+        ...decoded,
+        id: 'admin',
+        role: 'admin',
+        email: configuredAdminEmail,
+        firstName: 'Super',
+        lastName: 'Admin',
+      };
+      req.admin = {
+        id: 'admin',
+        email: configuredAdminEmail,
+        role: 'admin',
+        first_name: 'Super',
+        last_name: 'Admin',
+        is_banned: false,
+      };
+      return next();
+    }
+
+    if (!userId || userId === 'admin') {
       return res.status(403).json({ error: 'Forbidden: Unresolvable admin identity', code: 'ADMIN_IDENTITY_UNKNOWN' });
     }
 
-    const { data: adminUser, error } = await query.maybeSingle();
+    // Database lookup for live role and account status verification
+    const { data: adminUser, error } = await supabaseAdmin
+      .from('users')
+      .select('id, email, first_name, last_name, role, is_banned, is_verified, avatar, avatar_color')
+      .eq('id', userId)
+      .maybeSingle();
 
     if (error || !adminUser) {
       return res.status(403).json({ error: 'Forbidden: Admin user record not found in system', code: 'ADMIN_NOT_FOUND' });
@@ -66,7 +117,6 @@ export async function adminAuthMiddleware(req, res, next) {
       return res.status(403).json({ error: 'Forbidden: Insufficient administrative role', code: 'ADMIN_CLEARANCE_REQUIRED' });
     }
 
-    // Attach verified admin context
     req.user = {
       ...decoded,
       id: adminUser.id,

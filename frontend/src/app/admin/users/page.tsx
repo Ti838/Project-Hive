@@ -30,6 +30,7 @@ export default function AdminUsersPage() {
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Selected User for Actions / Modals
   const [inspectingUser, setInspectingUser] = useState<any | null>(null);
@@ -65,6 +66,7 @@ export default function AdminUsersPage() {
   const fetchUsers = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
+      setFetchError(null);
       const res = await api.admin.getUsers({
         search: debouncedSearch || undefined,
         role: roleFilter || undefined,
@@ -72,12 +74,17 @@ export default function AdminUsersPage() {
         page,
         limit,
       });
+      if (res?.ok === false) {
+        setFetchError(res.error || `Failed to load user records (HTTP ${res.status || 'error'})`);
+        return;
+      }
       if (res && res.users) {
         setUsers(res.users);
-        setTotal(res.total || res.users.length);
+        setTotal(typeof res.total === 'number' ? res.total : res.users.length);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to fetch users', err);
+      setFetchError(err?.message || 'Failed to load user records');
     } finally {
       if (!silent) setLoading(false);
     }
@@ -266,6 +273,20 @@ export default function AdminUsersPage() {
           </button>
         </form>
       </div>
+
+      {/* ─── Fetch Error Banner ─────────────────────────────────────────── */}
+      {fetchError && (
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs flex items-center justify-between gap-3">
+          <span>{fetchError}</span>
+          <button
+            type="button"
+            onClick={() => fetchUsers()}
+            className="px-3 py-1.5 rounded-lg bg-rose-500 text-white font-semibold hover:bg-rose-600 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* ─── User Table Matrix ─────────────────────────────────────────── */}
       <div className="rounded-2xl bg-card border border-border overflow-hidden shadow-xs">

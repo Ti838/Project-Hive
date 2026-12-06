@@ -6,6 +6,7 @@ import {
   broadcastAdminUpdate,
   computeSecurityPostureScore,
   logAdminAction,
+  sanitizeSearch,
   FLAGS,
   getFlags,
   getBranding,
@@ -154,11 +155,25 @@ export async function updateFlags(req, res) {
 
 export async function getAuditLogs(req, res, next) {
   try {
-    const { skip = 0, limit = 50 } = req.query;
-    const { data: logs, error, count } = await supabaseAdmin
+    const limitNum = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const offset = req.query.skip !== undefined ? Math.max(0, parseInt(req.query.skip, 10) || 0) : (pageNum - 1) * limitNum;
+    const actionFilter = sanitizeSearch(req.query.action || '');
+    const s = sanitizeSearch(req.query.search || '');
+
+    let q = supabaseAdmin
       .from('admin_audit_logs')
-      .select('*', { count: 'exact' })
-      .range(+skip, +skip + +limit - 1)
+      .select('*', { count: 'exact' });
+
+    if (actionFilter) {
+      q = q.ilike('action', `%${actionFilter}%`);
+    }
+    if (s) {
+      q = q.or(`admin_email.ilike.%${s}%,action.ilike.%${s}%,target_type.ilike.%${s}%,target_id.ilike.%${s}%`);
+    }
+
+    const { data: logs, error, count } = await q
+      .range(offset, offset + limitNum - 1)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -168,7 +183,7 @@ export async function getAuditLogs(req, res, next) {
       throw error;
     }
 
-    res.json({ logs: logs || [], total: count || 0 });
+    res.json({ logs: logs || [], total: count || 0, page: pageNum, limit: limitNum });
   } catch (err) {
     next(err);
   }

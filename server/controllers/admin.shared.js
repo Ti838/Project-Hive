@@ -177,11 +177,23 @@ export async function logAdminAction({ adminId, email, action, targetType = null
 }
 export function normUser(u) {
   return {
-    _id: u.id, id: u.id,
-    firstName: u.first_name, lastName: u.last_name,
-    email: u.email, university: u.university, role: u.role,
-    avatar: u.avatar || null, avatarColor: u.avatar_color || null,
-    isVerified: u.is_verified, isBanned: u.is_banned,
+    _id: u.id,
+    id: u.id,
+    first_name: u.first_name,
+    last_name: u.last_name,
+    firstName: u.first_name,
+    lastName: u.last_name,
+    email: u.email,
+    university: u.university || '',
+    major: u.major || '',
+    role: u.role,
+    avatar: u.avatar || null,
+    avatar_color: u.avatar_color || null,
+    avatarColor: u.avatar_color || null,
+    is_verified: Boolean(u.is_verified),
+    isVerified: Boolean(u.is_verified),
+    is_banned: Boolean(u.is_banned),
+    isBanned: Boolean(u.is_banned),
     lastLoginIp: u.last_login_ip || null,
     lastLoginCountry: u.last_login_country || null,
     lastLoginCity: u.last_login_city || null,
@@ -189,6 +201,7 @@ export function normUser(u) {
     lastLoginOs: u.last_login_os || null,
     lastLoginBrowser: u.last_login_browser || null,
     lastLoginAt: u.last_login_at || null,
+    created_at: u.created_at,
     createdAt: u.created_at,
   };
 }
