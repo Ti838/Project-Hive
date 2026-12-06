@@ -2,6 +2,7 @@
 
 import { supabaseAdmin } from '../config/supabase.js';
 import { getIo, broadcastNotification } from '../services/socket.service.js';
+import { sanitizeSearch } from './admin.shared.js';
 
 /**
  * ── Helper to format Ticket Reference (e.g. PH-2026-004128) ───────────────
@@ -266,7 +267,8 @@ export async function getAdminTickets(req, res) {
       query = query.eq('priority', priority);
     }
     if (search) {
-      query = query.ilike('subject', `%${search}%`);
+      const s = sanitizeSearch(search);
+      if (s) query = query.or(`subject.ilike.%${s}%,ticket_number.ilike.%${s}%`);
     }
 
     const { data: tickets, error } = await query;

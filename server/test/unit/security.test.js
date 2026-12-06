@@ -157,6 +157,14 @@ test('CORS allowedHeaders permit admin device telemetry headers', () => {
   assert.match(appSource, /'x-device-gpu'/);
 });
 
+test('cacheService delPattern("*") clears cached admin/public keys', async () => {
+  await cacheService.set('stats:public', { ok: true }, 60);
+  await cacheService.set('projects:public:test', { projects: [] }, 60);
+  await cacheService.delPattern('*');
+  assert.equal(await cacheService.get('stats:public'), null);
+  assert.equal(await cacheService.get('projects:public:test'), null);
+});
+
 test('every public table in the schema explicitly enables row-level security', () => {
   const schema = readFileSync(new URL('../../database/schema.sql', import.meta.url), 'utf8');
   const tables = [...schema.matchAll(/^CREATE TABLE IF NOT EXISTS "public"\."([^"]+)"/gm)]

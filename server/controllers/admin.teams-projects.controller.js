@@ -16,7 +16,7 @@ export async function getTeams(req, res, next) {
 
     let q = supabaseAdmin
       .from('teams')
-      .select('id, name, description, category, is_open, max_size, leader_id, created_at, team_members(user_id)', { count: 'exact' });
+      .select('id, name, description, category, is_open, max_size, leader_id, created_at, leader:leader_id(id, first_name, last_name, email), team_members(user_id)', { count: 'exact' });
     if (s) q = q.or(`name.ilike.%${s}%,description.ilike.%${s}%,category.ilike.%${s}%`);
 
     const { data: teams, error, count } = await q.range(offset, offset + limitNum - 1).order('created_at', { ascending: false });
@@ -27,6 +27,7 @@ export async function getTeams(req, res, next) {
       member_count: t.team_members?.length || 0,
       max_members: t.max_size,
       is_closed: !t.is_open,
+      status: t.is_open ? 'Active' : 'Closed',
     }));
     res.json({ teams: normalized, total: count || 0 });
   } catch (err) { next(err); }
@@ -73,14 +74,19 @@ export async function getProjects(req, res, next) {
     };
 
     // Try with is_featured first, fall back without if column doesn't exist
-    let result = await buildQuery('id, title, description, category, status, is_featured, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
+    let result = await buildQuery('id, title, description, category, status, is_featured, likes, github_url, demo_url, tags, tech_stack, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
 
     if (result.error && result.error.message?.includes('is_featured')) {
       // Column doesn't exist yet — query without it
-      result = await buildQuery('id, title, description, category, status, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
+      result = await buildQuery('id, title, description, category, status, likes, github_url, demo_url, tags, tech_stack, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
     }
     if (result.error) throw result.error;
-    res.json({ projects: result.data || [], total: result.count || 0 });
+    const normalizedProjects = (result.data || []).map((p) => ({
+      ...p,
+      upvote_count: p.likes ?? p.upvote_count ?? 0,
+      upvotes: p.likes ?? p.upvote_count ?? 0,
+    }));
+    res.json({ projects: normalizedProjects, total: result.count || 0 });
   } catch (err) { next(err); }
 }
 
