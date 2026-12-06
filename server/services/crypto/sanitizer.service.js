@@ -3,8 +3,6 @@
 // redaction of sensitive credentials, database URIs, and student PII before
 // dispatching payloads to external LLMs (Groq, Gemini, OpenRouter).
 
-import crypto from 'crypto';
-
 // Bounded input length to protect against ReDoS attacks (500 KB limit)
 const MAX_SCAN_LENGTH = 500 * 1024;
 
@@ -75,7 +73,7 @@ const SANITIZATION_RULES = [
   {
     type: 'GENERIC_SECRET',
     // Matches assignments like API_KEY = "xyz...", password = "xyz..."
-    regex: /(?:api[_-]?key|secret|token|auth[_-]?token|password|bearer|private[_-]?key)\s*[:=]\s*["']([A-Za-z0-9_\-\.]{20,})["']/gi,
+    regex: /(?:api[_-]?key|secret|token|auth[_-]?token|password|bearer|private[_-]?key)\s*[:=]\s*["']([A-Za-z0-9_\-.]{20,})["']/gi,
     isCaptureGroup: true,
   },
   {
@@ -104,7 +102,7 @@ const SANITIZATION_RULES = [
  * @param {object} [options] - Configuration options.
  * @returns {{ sanitizedPrompt: string, redactionMap: Map<string, string>, redactionCount: number }}
  */
-export function sanitizePromptPayload(rawPrompt, options = {}) {
+export function sanitizePromptPayload(rawPrompt, _options = {}) {
   if (!rawPrompt || typeof rawPrompt !== 'string') {
     return { sanitizedPrompt: rawPrompt, redactionMap: new Map(), redactionCount: 0 };
   }

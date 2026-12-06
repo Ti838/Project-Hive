@@ -33,7 +33,9 @@ export async function getStats(req, res, next) {
         .from('users').select('*', { count: 'exact', head: true })
         .gte('created_at', today.toISOString());
       newUsersToday = count || 0;
-    } catch {}
+    } catch {
+      /* ignore optional user count */
+    }
 
     res.json({ users, teams, projects, totalProjects: projects, messages, onlineUsers, newUsersToday, bannedUsers, posts, flags: FLAGS });
   } catch (err) { next(err); }
@@ -126,7 +128,6 @@ export async function getAdminHealth(req, res, next) {
 
     // 2. Check LiveKit SFU Status
     const livekitUrl = process.env.LIVEKIT_URL || 'ws://127.0.0.1:7880';
-    let livekitStatus = 'configured';
     let livekitPing = 15; // default estimation
 
     // 3. Active Calls count
@@ -137,7 +138,9 @@ export async function getAdminHealth(req, res, next) {
         .select('*', { count: 'exact', head: true })
         .in('status', ['initiated', 'ringing', 'connected']);
       activeCalls = count || 0;
-    } catch (_) {}
+    } catch {
+      /* ignore optional active calls count */
+    }
 
     // 4. Node processes & uptime
     const uptimeSec = Math.floor(process.uptime());

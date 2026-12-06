@@ -134,7 +134,11 @@ export async function createStory(req, res, next) {
     const result = normStory({ ...story, view_count: 0, has_viewed: false });
 
     // Broadcast to friends so their feed updates
-    try { getIo()?.emit('story:new', { authorId: req.user.id }); } catch (_) {}
+    try {
+      getIo()?.emit('story:new', { authorId: req.user.id });
+    } catch {
+      /* non-fatal socket broadcast */
+    }
 
     res.status(201).json({ story: result });
   } catch (err) { next(err); }

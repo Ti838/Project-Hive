@@ -4,7 +4,7 @@ export async function connectDB() {
   try {
     console.log('[ProjectHive] Connecting to Supabase...');
     // Test connection with a simple query
-    const { data, error } = await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from('users')
       .select('count')
       .limit(1);

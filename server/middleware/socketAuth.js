@@ -57,7 +57,9 @@ export async function socketAuthMiddleware(socket, next) {
           if (user) {
             userId = user.id;
           }
-        } catch (_) {}
+        } catch {
+          /* non-fatal admin UUID lookup */
+        }
       }
 
       socket.userId = userId;

@@ -2,12 +2,11 @@
 // ─── Studio-Grade User Profile Quick-Preview HoverCard ─────────────────────────
 
 import { useState, useRef, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  MessageSquare, UserPlus, Check, School, GraduationCap,
-  Sparkles, ShieldCheck, ExternalLink
+  MessageSquare, UserPlus, Check, GraduationCap,
+  ShieldCheck
 } from 'lucide-react';
 import { UserAvatar, type UserAvatarUser } from '@/components/ui/UserAvatar';
 import { displayName, cn } from '@/lib/utils';

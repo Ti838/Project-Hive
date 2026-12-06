@@ -211,7 +211,9 @@ export async function handleMessageDelivered(socket, io, data) {
         .update({ status: 'delivered' })
         .eq('id', messageId)
         .eq('status', 'sent');
-    } catch (_) {}
+    } catch {
+      /* non-fatal delivery status update */
+    }
 
     const targetSender = senderId || (roomId && roomId.includes('_') ? roomId.split('_').find(p => p !== socket.userId) : null);
     if (targetSender) {
@@ -327,7 +329,9 @@ export function broadcastNotification(io, recipientId, notification) {
   if (targetIo && recipientId) {
     try {
       targetIo.to('user_' + recipientId).emit('notification:new', notification);
-    } catch (_) {}
+    } catch {
+      /* non-fatal room broadcast */
+    }
   }
 
   // 2. Direct socket dispatch to local connected sockets
@@ -335,7 +339,9 @@ export function broadcastNotification(io, recipientId, notification) {
   userSockets.forEach(socket => {
     try {
       socket.emit('notification:new', notification);
-    } catch (_) {}
+    } catch {
+      /* non-fatal socket notification */
+    }
   });
 }
 

@@ -2,10 +2,8 @@
 // ─── Team Docs & Wiki View (Notion Grade Knowledge Base) ─────────────────────
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import {
-  BookOpen, Edit3, Save, Check, FileText, Sparkles,
-  Layers, Code2, Users, Calendar, AlertCircle
+  BookOpen, Edit3, Save, Check,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
@@ -39,7 +37,7 @@ Our university squad is building a verified, high-impact software system address
 - [ ] Sprint 3: UI Design System integration and mobile responsiveness
 `;
 
-export function TeamDocsView({ teamId, team, isLeader, isMember, onUpdate }: TeamDocsViewProps) {
+export function TeamDocsView({ teamId, team, isMember, onUpdate }: TeamDocsViewProps) {
   const getInitialDoc = (): string => {
     if (team?.rules) {
       try {

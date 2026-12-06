@@ -8,16 +8,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bell, Search, Sun, Moon, Monitor, Menu, ArrowLeft,
   User, Settings, Bookmark, LogOut, ShieldCheck,
-  X, CheckCheck, Sparkles, MessageSquare, Users, FolderKanban, Rss, LayoutDashboard,
-  Loader2, ArrowRight, Star, Building2, GraduationCap,
-  Volume2, VolumeX,
 } from 'lucide-react';
 import { useAuthStore, useUIStore, useSocketStore } from '@/lib/store';
 import { useTheme } from '@/context/ThemeContext';
 import { useSocket } from '@/hooks/useSocket';
 import { soundEngine } from '@/lib/soundEngine';
 import { api } from '@/lib/api';
-import { cn, displayName, getInitials, getAvatarColor } from '@/lib/utils';
+import { cn, displayName, getAvatarColor } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
 import { CommandPaletteModal } from './CommandPaletteModal';

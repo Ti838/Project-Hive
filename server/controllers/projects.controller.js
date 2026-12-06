@@ -5,7 +5,7 @@ import { cacheService } from '../services/cache.service.js';
 
 function sanitizeSearch(input) {
   if (!input || typeof input !== 'string') return '';
-  return input.replace(/[%_(),.;'"\\=<>!#|&\-\[\]{}^~`]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100);
+  return input.replace(/[%_(),.;'"\\=<>!#|&\-[\]{}^~`]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100);
 }
 
 export async function submitProject(req, res, next) {

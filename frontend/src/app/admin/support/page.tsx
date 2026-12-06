@@ -5,17 +5,9 @@ import {
   Inbox,
   Search,
   MessageSquare,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  Shield,
-  User,
-  ArrowLeft,
   Send,
   Lock,
   RefreshCw,
-  FileText,
-  Tag,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';

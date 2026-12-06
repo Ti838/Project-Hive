@@ -4,19 +4,13 @@ import React, { useState, useEffect } from 'react';
 import {
   Users,
   Search,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
   Ban,
-  AlertTriangle,
   RefreshCw,
   ChevronLeft,
   ChevronRight,
   X,
   CheckCircle2,
   Trash2,
-  Award,
-  MoreVertical,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { User, UserStrike } from '@/types';

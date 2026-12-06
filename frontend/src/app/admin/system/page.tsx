@@ -3,18 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Sliders,
-  Server,
-  Database,
-  Radio,
   RefreshCw,
-  Zap,
-  CheckCircle2,
-  AlertTriangle,
-  Lock,
-  Cpu,
-  ShieldCheck,
-  Flame,
-  Activity,
   Trash2,
 } from 'lucide-react';
 import { api } from '@/lib/api';

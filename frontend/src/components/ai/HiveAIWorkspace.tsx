@@ -1,17 +1,15 @@
-﻿'use client';
+'use client';
 // ─── Hive AI Workspace Component (Studio-Grade Intelligence Canvas) ─────────────
 // Features full-width responsive canvas, live artifact split-pane & unified mode selector
 
 import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Sparkles, Layers, SplitSquareVertical, MessageSquare,
-  FileCode, Download, Copy, Check, ChevronRight, X
+  Sparkles, SplitSquareVertical,
+  FileCode,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
 import { HiveAIHeader } from './HiveAIHeader';
-import { HiveAICapabilities } from './HiveAICapabilities';
 import { HiveAIContextRail } from './HiveAIContextRail';
 import { HiveAIMessage } from './HiveAIMessage';
 import { HiveAIArtifact } from './HiveAIArtifact';

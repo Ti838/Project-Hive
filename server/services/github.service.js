@@ -83,7 +83,7 @@ export function verifyWebhookSignature(payload, signature, secret) {
 export function parseRepoString(repoInput) {
   if (!repoInput || typeof repoInput !== 'string') return null;
   const cleaned = repoInput.trim().replace(/\.git$/, '');
-  const match = cleaned.match(/(?:github\.com\/|^)([a-zA-Z0-9_\-\.]+)\/([a-zA-Z0-9_\-\.]+)/);
+  const match = cleaned.match(/(?:github\.com\/|^)([a-zA-Z0-9_\-.]+)\/([a-zA-Z0-9_\-.]+)/);
   if (match) {
     return { owner: match[1], repo: match[2], fullName: `${match[1]}/${match[2]}` };
   }

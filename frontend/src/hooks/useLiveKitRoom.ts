@@ -1,16 +1,13 @@
 'use client';
 // ─── ProjectHive — useLiveKitRoom Hook (WebRTC SFU Media Engine) ──────────────
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   Room,
   RoomEvent,
   VideoPresets,
   Track,
   type RemoteParticipant,
-  type LocalParticipant,
-  type RemoteTrackPublication,
-  type LocalTrackPublication,
   type TrackPublication,
   ConnectionQuality,
 } from 'livekit-client';

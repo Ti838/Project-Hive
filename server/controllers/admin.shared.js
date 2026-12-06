@@ -16,7 +16,7 @@ export const FLAGS = {
 export function sanitizeSearch(input) {
   if (!input || typeof input !== 'string') return '';
   // Strip SQL/filter-dangerous chars AND patterns that trigger Cloudflare WAF
-  return input.replace(/[%_(),.;'"\\=<>!#|&\-\[\]{}^~`]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100);
+  return input.replace(/[%_(),.;'"\\=<>!#|&\-[\]{}^~`]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100);
 }
 export async function loadFlagsFromDB() {
   try {

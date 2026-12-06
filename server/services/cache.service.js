@@ -205,7 +205,9 @@ class CacheService {
         await this.redisClient.quit();
         this.isRedisReady = false;
         console.log('[CacheService] Redis cache connection cleanly closed.');
-      } catch (_) {}
+      } catch {
+        /* ignore disconnect error */
+      }
     }
   }
 }

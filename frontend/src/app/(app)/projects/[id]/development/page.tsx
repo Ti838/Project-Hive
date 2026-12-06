@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   GitBranch, GitCommit, GitPullRequest, AlertCircle, Terminal,
-  BookOpen, Code2, Activity, Sparkles, ExternalLink, RefreshCw,
-  ArrowLeft, Star, GitFork, ShieldCheck, Plus, CheckCircle2, ChevronRight
+  BookOpen, Code2, ExternalLink, RefreshCw,
+  ArrowLeft, Star, GitFork
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSocket } from '@/hooks/useSocket';
@@ -29,7 +29,6 @@ type DevTab = 'overview' | 'code' | 'commits' | 'issues' | 'pulls' | 'cicd';
 export default function ProjectDevelopmentPage() {
   const params = useParams();
   const projectId = params?.id as string;
-  const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<DevTab>('overview');
   const [project, setProject] = useState<any>(null);
