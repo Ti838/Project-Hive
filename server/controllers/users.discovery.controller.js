@@ -1,8 +1,15 @@
 // People discovery controller: directory filters, peer recommendations, and global search.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { getFlags } from './admin.shared.js';
 import { computeRelationshipState, getMutualFriends } from './friends.controller.js';
 import { sanitizeSearch, toClient } from './users.shared.js';
+
+function extractSkillName(skill) {
+  if (typeof skill === 'string') return skill;
+  if (skill && typeof skill === 'object' && skill.name) return String(skill.name);
+  return '';
+}
 
 export async function listUsers(req, res, next) {
   try {
@@ -35,8 +42,12 @@ export async function listUsers(req, res, next) {
         last_seen, created_at,
         skills
       `, { count: 'exact' })
-      .eq('is_verified', true)
-      .eq('is_banned', false);
+      .eq('is_banned', false)
+      .or('role.is.null,and(role.neq.admin,role.neq.super_admin)');
+
+    if (getFlags().emailVerification) {
+      q = q.eq('is_verified', true);
+    }
 
     if (requesterId) {
       q = q.neq('id', requesterId);
@@ -67,37 +78,35 @@ export async function listUsers(req, res, next) {
       q = q.eq('year_of_study', parseInt(y));
     }
 
-    if (skill && skill !== 'all') {
-      const sk = sanitizeSearch(skill);
-      if (sk) {
-        const { data: matchedSkillUsers } = await supabaseAdmin
-          .from('skills')
-          .select('user_id')
-          .ilike('name', `%${sk}%`);
+    const skillNeedle = (skill && skill !== 'all') ? sanitizeSearch(skill).toLowerCase() : '';
+    let users = [];
+    let totalCount = 0;
 
-        const userIdsWithSkill = (matchedSkillUsers || []).map(m => m.user_id);
-        if (userIdsWithSkill.length === 0) {
-          return res.json({
-            users: [],
-            total: 0,
-            page: pageNum,
-            limit: limitNum,
-            pages: 0,
-            pagination: { total: 0, skip: offset, limit: limitNum, page: pageNum, hasMore: false },
-          });
-        }
-        q = q.in('id', userIdsWithSkill);
-      }
+    if (skillNeedle) {
+      const { data: candidates, error } = await q
+        .order('online_status', { ascending: false })
+        .order('last_seen', { ascending: false });
+
+      if (error) throw error;
+
+      const matched = (candidates || []).filter((u) => (
+        Array.isArray(u.skills)
+        && u.skills.some((item) => extractSkillName(item).toLowerCase().includes(skillNeedle))
+      ));
+      totalCount = matched.length;
+      users = matched.slice(offset, offset + limitNum);
+    } else {
+      const { data, error, count } = await q
+        .order('online_status', { ascending: false })
+        .order('last_seen', { ascending: false })
+        .range(offset, offset + limitNum - 1);
+
+      if (error) throw error;
+      users = data || [];
+      totalCount = count || 0;
     }
 
-    const { data: users, error, count } = await q
-      .order('online_status', { ascending: false })
-      .order('last_seen', { ascending: false })
-      .range(offset, offset + limitNum - 1);
-
-    if (error) throw error;
-
-    const hydratedUsers = await Promise.all((users || []).map(async (u) => {
+    const hydratedUsers = await Promise.all(users.map(async (u) => {
       const clientUser = toClient(u);
       let friendshipStatus = 'none';
       let mutualCount = 0;
@@ -122,7 +131,6 @@ export async function listUsers(req, res, next) {
       };
     }));
 
-    const totalCount = count || 0;
     const totalPages = Math.ceil(totalCount / limitNum);
 
     res.json({
@@ -156,7 +164,7 @@ export async function getRecommendedUsers(req, res, next) {
 
     if (meErr || !me) return res.status(404).json({ error: 'User not found' });
 
-    const mySkills = (me.skills || []).map(s => (s.name || '').toLowerCase()).filter(Boolean);
+    const mySkills = (me.skills || []).map((s) => extractSkillName(s).toLowerCase()).filter(Boolean);
 
     let q = supabaseAdmin
       .from('users')
@@ -167,10 +175,14 @@ export async function getRecommendedUsers(req, res, next) {
         last_seen, created_at,
         skills
       `)
-      .eq('is_verified', true)
       .eq('is_banned', false)
+      .or('role.is.null,and(role.neq.admin,role.neq.super_admin)')
       .neq('id', requesterId)
       .limit(40);
+
+    if (getFlags().emailVerification) {
+      q = q.eq('is_verified', true);
+    }
 
     if (me.university) {
       q = q.or(`university.eq.${me.university},major.eq.${me.major || ''}`);
@@ -190,8 +202,8 @@ export async function getRecommendedUsers(req, res, next) {
         const mutual = await getMutualFriends(requesterId, c.id, 3).catch(() => ({ mutualCount: 0, mutualFriends: [] }));
 
         let reason = 'Active Student';
-        const candidateSkills = (c.skills || []).map(s => (s.name || '').toLowerCase());
-        const sharedSkill = mySkills.find(sk => candidateSkills.includes(sk));
+        const candidateSkills = (c.skills || []).map((s) => extractSkillName(s).toLowerCase()).filter(Boolean);
+        const sharedSkill = mySkills.find((sk) => candidateSkills.includes(sk));
 
         if (me.university && c.university && me.university.toLowerCase() === c.university.toLowerCase()) {
           reason = `Same Campus: ${c.university}`;

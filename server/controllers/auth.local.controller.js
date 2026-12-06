@@ -428,7 +428,7 @@ export async function getMe(req, res, next) {
   try {
     const { data: user, error } = await supabaseAdmin
       .from('users')
-      .select('*, skills(*)')
+      .select('*')
       .eq('id', req.user.id)
       .single();
 

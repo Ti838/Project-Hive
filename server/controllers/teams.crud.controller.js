@@ -150,7 +150,7 @@ export async function getTeamDetail(req, res, next) {
       .select(`
         *,
         leader:leader_id(id, first_name, last_name, avatar, avatar_color, university),
-        team_members(user_id, role, joined_at, users(id, first_name, last_name, avatar, avatar_color, skills(*)))
+        team_members(user_id, role, joined_at, users(id, first_name, last_name, avatar, avatar_color, skills))
       `)
       .eq('id', id)
       .single();

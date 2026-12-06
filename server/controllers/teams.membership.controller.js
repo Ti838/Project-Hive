@@ -120,7 +120,7 @@ export async function getTeamRequests(req, res, next) {
 
     const { data: requests, error } = await supabaseAdmin
       .from('join_requests')
-      .select('*, users(id, first_name, last_name, avatar, avatar_color, university, skills(*))')
+      .select('*, users(id, first_name, last_name, avatar, avatar_color, university, skills)')
       .eq('team_id', teamId)
       .order('created_at', { ascending: false });
 

@@ -16,6 +16,13 @@ import { request } from './client';
 export const messagesApi = {
   getRoom: (roomIdOrFriendId: string, limit = 50, skip = 0) =>
     request<{ messages: Message[]; roomId?: string; room_id?: string }>(`/messages/${roomIdOrFriendId}?limit=${limit}&skip=${skip}`),
+  getTeamMessages: (teamId: string, limit = 50, skip = 0) =>
+    request<{ ok?: boolean; messages: Message[] }>(`/messages/teams/${teamId}?limit=${limit}&skip=${skip}`),
+  sendTeamMessage: (body: { roomId: string; content: string; type?: string }) =>
+    request<Omit<Message, 'status'>>('/messages', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   getDMs: () =>
     request<{ conversations: Conversation[] }>('/messages/conversations'),
   getConversations: () =>

@@ -176,9 +176,13 @@ export async function resolveReport(req, res, next) {
 export async function createReport(req, res, next) {
   try {
     const reporterId = req.user?.id || null;
-    const { targetType, targetId, reason, details = '' } = req.body;
+    const body = req.body || {};
+    const finalType = body.targetType ?? body.target_type;
+    const finalId = body.targetId ?? body.target_id;
+    const reason = body.reason;
+    const details = body.details || '';
 
-    if (!targetType || !targetId || !reason) {
+    if (!finalType || !finalId || !reason) {
       return res.status(400).json({ error: 'targetType, targetId, and reason are required' });
     }
 
@@ -186,8 +190,8 @@ export async function createReport(req, res, next) {
       .from('content_reports')
       .insert({
         reporter_id: reporterId,
-        target_type: targetType,
-        target_id: targetId,
+        target_type: finalType,
+        target_id: finalId,
         reason,
         details,
         status: 'pending',
@@ -200,7 +204,12 @@ export async function createReport(req, res, next) {
     const io = getIo();
     if (io) io.emit('admin:reload', { section: 'moderation' });
 
-    res.status(201).json({ message: 'Report submitted for administrative review', reportId: report.id });
+    res.status(201).json({
+      success: true,
+      message: 'Report submitted for administrative review',
+      report,
+      reportId: report.id,
+    });
   } catch (err) {
     next(err);
   }

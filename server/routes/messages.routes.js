@@ -10,6 +10,7 @@ router.post('/conversations/:roomId/pin', authMiddleware, mc.togglePinConversati
 router.post('/conversations/pin',   authMiddleware, mc.togglePinConversation);
 router.post('/read',                authMiddleware, mc.markAsRead);
 router.post('/dm',                  authMiddleware, mc.sendDirectMessage);  // friend-check + request
+router.post('/direct',              authMiddleware, mc.sendDirectMessage);  // alias for frontend API client
 
 // Message Requests (Facebook-style)
 router.get('/requests',             authMiddleware, mc.getMessageRequests);
