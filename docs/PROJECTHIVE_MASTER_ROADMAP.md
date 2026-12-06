@@ -12,7 +12,7 @@
 | Area | Evidence | Current status and limits |
 | :--- | :--- | :--- |
 | Frontend build & types | `npx tsc --noEmit --pretty false` passes (0 errors); `npm run build` (`next build --webpack`) passes and generates 41/41 static/dynamic routes | Compile, type-check, and static/dynamic bundle build only; no E2E or device-matrix sign-off |
-| Frontend lint | Repository-wide `npm run lint` in `frontend/` passes with 0 errors and 104 warnings | Remaining warnings are mostly `react-hooks/exhaustive-deps` and legacy unused bindings intentionally left untouched without E2E |
+| Frontend lint | Repository-wide `npm run lint` in `frontend/` passes with 0 errors and 102 warnings | Remaining warnings are mostly `react-hooks/exhaustive-deps` and legacy unused bindings intentionally left untouched without E2E |
 | Feature architecture | Split `types/index.ts` and `lib/api.ts` behind compatibility barrels; modularized `teams/[id]`, `teams`, `projects`, `settings` (`UserSecurityCenter`), `Hero`, `register`, `people`, `feed` (alongside `messages`, `profile/view`); split `admin`, `users`, `posts`, `auth`, `ai`, `messages`, `friends`, and `teams` controllers behind re-export facades | Remaining single-concern routes and legacy warnings untouched by design |
 | Backend unit tests | 29/29 isolated unit tests pass (`npm test` in `server/`) across `security`, `users`, `posts`, `auth-ai`, and `messaging-friends-teams` suites | Does not exercise live Supabase queries or external providers |
 | Backend lint | `npm run lint` in `server/` completes with 0 errors and 0 warnings | — |
