@@ -1,0 +1,86 @@
+export interface ContentReport {
+  id: string;
+  reporter_id: string | null;
+  reporter?: {
+    id: string;
+    first_name?: string;
+    last_name?: string;
+    email?: string;
+    avatar?: string;
+  };
+  target_type: 'post' | 'comment' | 'user' | 'team';
+  target_id: string;
+  target?: any;
+  reason: string;
+  details?: string;
+  status: 'pending' | 'resolved' | 'dismissed';
+  resolved_by?: string | null;
+  resolver?: {
+    id: string;
+    first_name?: string;
+    last_name?: string;
+  };
+  resolution_notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserStrike {
+  id: string;
+  user_id: string;
+  issued_by: string | null;
+  issuer?: {
+    id: string;
+    first_name?: string;
+    last_name?: string;
+  };
+  reason: string;
+  severity: 'warning' | 'temporary_suspension' | 'permanent_ban';
+  created_at: string;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  admin_id: string | null;
+  admin?: {
+    id: string;
+    first_name?: string;
+    last_name?: string;
+    email?: string;
+  };
+  action: string;
+  target_type?: string;
+  target_id?: string;
+  details?: any;
+  ip_address?: string;
+  created_at: string;
+}
+
+export interface SystemFlags {
+  maintenanceMode: boolean;
+  registrationEnabled: boolean;
+  emailVerification: boolean;
+  allowPublicProjects: boolean;
+  rateLimitStrict: boolean;
+  aiReviewEnabled?: boolean;
+}
+
+export interface AdminStats {
+  users: { total: number; students: number; banned: number; activeToday: number };
+  posts: { total: number; today: number };
+  teams: { total: number };
+  projects: { total: number };
+  reports: { pending: number; total: number };
+  activeSockets?: number;
+  cpuUsage?: number;
+  memoryUsage?: number;
+}
+
+export interface AdminHealth {
+  status: string;
+  timestamp: string;
+  database: { status: string; latencyMs: number };
+  sockets: { activeConnections: number };
+  server: { uptime: number; memoryUsage: NodeJS.MemoryUsage };
+  services?: Array<{ name: string; status: string; ping?: string; ok?: boolean }>;
+}
