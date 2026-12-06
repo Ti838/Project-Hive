@@ -38,6 +38,12 @@ function AuthCallbackContent() {
           const res = await api.auth.googleCodeExchange(code);
           if (!active) return;
           if (res.ok && res.accessToken && res.user) {
+            const role = String(res.user.role || '').toLowerCase();
+            if (role === 'admin' || role === 'super_admin' || role === 'moderator') {
+              setStatus('error');
+              setErrorMessage('Administrator accounts cannot sign in through the student portal. Please use /admin/login.');
+              return;
+            }
             login(res.user, res.accessToken, res.refreshToken);
             setStatus('success');
             setTimeout(() => router.replace('/dashboard'), 800);
@@ -97,6 +103,12 @@ function AuthCallbackContent() {
 
             if (!active) return;
             if (res.ok && res.accessToken && res.user) {
+              const role = String(res.user.role || '').toLowerCase();
+              if (role === 'admin' || role === 'super_admin' || role === 'moderator') {
+                setStatus('error');
+                setErrorMessage('Administrator accounts cannot sign in through the student portal. Please use /admin/login.');
+                return;
+              }
               login(res.user, res.accessToken, res.refreshToken);
               setStatus('success');
               setTimeout(() => router.replace('/dashboard'), 600);

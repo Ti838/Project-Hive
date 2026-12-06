@@ -19,11 +19,13 @@ const [
   { requireAdminToken },
   { hasAdminRole },
   { normalizeBranding, sanitizeBrandAssetUrl },
+  { isRestrictedAdminAccount },
 ] = await Promise.all([
   import('../../utils/jwt.utils.js'),
   import('../../controllers/admin.auth.controller.js'),
   import('../../middleware/adminAuth.js'),
   import('../../controllers/admin.shared.js'),
+  import('../../controllers/auth.shared.js'),
 ]);
 
 function createResponse() {
@@ -188,4 +190,19 @@ test('branding sanitization rejects unsafe asset URLs and preserves customized b
   assert.equal(normalized.dashboardBadge, 'Research Workspace');
   assert.equal(normalized.logo, 'https://cdn.example.com/custom.png');
   assert.equal(normalized.orgUrl, 'https://bita-studio.vercel.app/');
+});
+
+test('isRestrictedAdminAccount isolates admin roles and configured ADMIN_EMAIL from student login', () => {
+  const prevAdminEmail = process.env.ADMIN_EMAIL;
+  process.env.ADMIN_EMAIL = 'boss@projecthive.edu';
+  try {
+    assert.equal(isRestrictedAdminAccount({ email: 'boss@projecthive.edu', role: 'user' }), true);
+    assert.equal(isRestrictedAdminAccount({ email: 'mod@projecthive.edu', role: 'admin' }), true);
+    assert.equal(isRestrictedAdminAccount({ email: 'mod@projecthive.edu', role: 'super_admin' }), true);
+    assert.equal(isRestrictedAdminAccount({ email: 'mod@projecthive.edu', role: 'moderator' }), true);
+    assert.equal(isRestrictedAdminAccount({ email: 'student@university.ac.bd', role: 'user' }), false);
+  } finally {
+    if (prevAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = prevAdminEmail;
+  }
 });

@@ -3,7 +3,9 @@
 // Regular users can NEVER log in through this endpoint.
 // Admin does NOT need a user account — fully independent auth system.
 import crypto from 'crypto';
+import bcryptjs from 'bcryptjs';
 import { keySigner } from '../services/crypto/keySigner.service.js';
+import { supabaseAdmin } from '../config/supabase.js';
 
 // ── Brute-force rate limiter for admin login ─────────────────────────────────
 const loginAttempts = new Map();
@@ -54,48 +56,107 @@ export async function adminLogin(req, res) {
       return res.status(503).json({ error: 'Admin credentials not configured on server.' });
     }
 
-    // Timing-safe credential check to prevent timing attacks
+    // Timing-safe credential check against root .env admin credentials
     const emailInput = email.toLowerCase().trim();
-    const emailMatch = emailInput.length === ADMIN_EMAIL.length &&
-      crypto.timingSafeEqual(Buffer.from(emailInput), Buffer.from(ADMIN_EMAIL));
-    const passwordMatch = keySigner.verifyAdminSecret(password);
+    const envMatches = Boolean(
+      ADMIN_EMAIL &&
+      ADMIN_PASSWORD &&
+      emailInput.length === ADMIN_EMAIL.length &&
+      crypto.timingSafeEqual(Buffer.from(emailInput), Buffer.from(ADMIN_EMAIL)) &&
+      keySigner.verifyAdminSecret(password)
+    );
 
-    if (!emailMatch || !passwordMatch) {
+    if (envMatches) {
+      loginAttempts.delete(ip);
+      const token = keySigner.signAccessToken(
+        { id: 'admin', email: ADMIN_EMAIL, role: 'admin', type: 'admin_access' },
+        { expiresIn: '4h' }
+      );
+
+      console.log('[Admin] 👑 Root Admin logged in:', ADMIN_EMAIL);
+
+      const isProd = process.env.NODE_ENV === 'production';
+      res.cookie('accessToken', token, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? 'none' : 'lax',
+        path: '/',
+        maxAge: 4 * 60 * 60 * 1000,
+      });
+
+      const adminUser = {
+        id: 'admin',
+        email: ADMIN_EMAIL,
+        first_name: 'Super',
+        last_name: 'Admin',
+        firstName: 'Super',
+        lastName: 'Admin',
+        role: 'admin',
+        is_verified: true,
+        isVerified: true,
+      };
+
+      return res.json({
+        ok: true,
+        success: true,
+        message: 'Admin login successful.',
+        token,
+        accessToken: token,
+        refreshToken: token,
+        user: adminUser,
+        admin: adminUser,
+      });
+    }
+
+    // Fallback: DB-backed admin / super_admin / moderator account (strictly isolated from student login)
+    const { data: dbUser } = await supabaseAdmin
+      .from('users')
+      .select('id, email, first_name, last_name, role, password_hash, is_banned, is_verified')
+      .eq('email', emailInput)
+      .maybeSingle();
+
+    const allowedRoles = new Set(['admin', 'super_admin', 'moderator']);
+    const hasAdminRole = Boolean(dbUser && allowedRoles.has(String(dbUser.role || '').toLowerCase()));
+    const dbPasswordOk = Boolean(
+      hasAdminRole &&
+      !dbUser.is_banned &&
+      dbUser.password_hash &&
+      (await bcryptjs.compare(password, dbUser.password_hash))
+    );
+
+    if (!dbPasswordOk) {
       console.warn('[Admin] ❌ Failed admin login attempt for:', email);
       return res.status(401).json({ error: 'Invalid admin credentials.' });
     }
 
-    // Reset rate limit on success
     loginAttempts.delete(ip);
 
-    // Generate a short-lived admin JWT (4 hours) via KeySigner abstraction
     const token = keySigner.signAccessToken(
-      { id: 'admin', email: ADMIN_EMAIL, role: 'admin', type: 'admin_access' },
+      { id: dbUser.id, email: dbUser.email, role: dbUser.role, type: 'admin_access' },
       { expiresIn: '4h' }
     );
 
-    console.log('[Admin] 👑 Admin logged in:', ADMIN_EMAIL);
+    console.log('[Admin] 👑 DB Admin logged in:', dbUser.email);
 
-    // Set HTTP-only SameSite cookie
     const isProd = process.env.NODE_ENV === 'production';
     res.cookie('accessToken', token, {
       httpOnly: true,
       secure: isProd,
       sameSite: isProd ? 'none' : 'lax',
       path: '/',
-      maxAge: 4 * 60 * 60 * 1000 // 4 hours
+      maxAge: 4 * 60 * 60 * 1000,
     });
 
     const adminUser = {
-      id: 'admin',
-      email: ADMIN_EMAIL,
-      first_name: 'Super',
-      last_name: 'Admin',
-      firstName: 'Super',
-      lastName: 'Admin',
-      role: 'admin',
-      is_verified: true,
-      isVerified: true,
+      id: dbUser.id,
+      email: dbUser.email,
+      first_name: dbUser.first_name,
+      last_name: dbUser.last_name,
+      firstName: dbUser.first_name,
+      lastName: dbUser.last_name,
+      role: dbUser.role,
+      is_verified: Boolean(dbUser.is_verified),
+      isVerified: Boolean(dbUser.is_verified),
     };
 
     return res.json({

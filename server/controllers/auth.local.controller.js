@@ -7,7 +7,7 @@ import { generateTokenPair, verifyRefreshToken, setAuthCookies, clearAuthCookies
 import { sendVerificationEmail, sendWelcomeEmail } from '../services/email.service.js';
 import { getFlags } from './admin.controller.js';
 import { getClientIp, getClientGeo } from '../utils/ipResolver.js';
-import { promoteConfiguredAdminIfNeeded, sanitizeUser } from './auth.shared.js';
+import { isRestrictedAdminAccount, sanitizeUser } from './auth.shared.js';
 
 export async function register(req, res, next) {
   try {
@@ -238,7 +238,12 @@ export async function login(req, res, next) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    await promoteConfiguredAdminIfNeeded(user);
+    if (isRestrictedAdminAccount(user)) {
+      return res.status(403).json({
+        error: 'Administrator accounts cannot sign in through the student portal. Please use your dedicated Admin URL.',
+        code: 'ADMIN_PORTAL_REQUIRED',
+      });
+    }
 
     const { accessToken, refreshToken } = generateTokenPair(user.id, user.email, user.role);
     const tokens = [...(user.refresh_tokens || []), refreshToken].slice(-5);

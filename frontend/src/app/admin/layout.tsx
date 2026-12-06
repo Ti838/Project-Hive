@@ -190,7 +190,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   return (
     <DesktopGate>
-      <div className="min-h-screen flex bg-background text-foreground font-sans selection:bg-primary/20">
+      <div className="h-dvh w-full overflow-hidden flex bg-background text-foreground font-sans selection:bg-primary/20">
         {/* Mobile Slide-Over Drawer */}
         <AdminMobileDrawer
           isOpen={isMobileMenuOpen}

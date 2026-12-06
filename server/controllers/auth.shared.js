@@ -32,6 +32,19 @@ export async function promoteConfiguredAdminIfNeeded(user) {
   return user;
 }
 
+export function isRestrictedAdminAccount(user) {
+  if (!user) return false;
+  const adminEmail = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
+  const userEmail = (user.email || '').toLowerCase().trim();
+  const role = (user.role || '').toLowerCase();
+  return (
+    role === 'admin' ||
+    role === 'super_admin' ||
+    role === 'moderator' ||
+    Boolean(adminEmail && userEmail && userEmail === adminEmail)
+  );
+}
+
 export async function upsertGoogleUser({ email, googleId, firstName, lastName, avatar }) {
   const normalizedEmail = email.toLowerCase();
   const { data: existingUser, error: lookupError } = await supabaseAdmin
@@ -95,7 +108,12 @@ export async function completeGoogleOAuthLogin(res, platformUser) {
     return res.status(403).json({ error: 'Your account has been suspended.' });
   }
 
-  await promoteConfiguredAdminIfNeeded(platformUser);
+  if (isRestrictedAdminAccount(platformUser)) {
+    return res.status(403).json({
+      error: 'Administrator accounts cannot sign in through the student portal. Please use your dedicated Admin URL.',
+      code: 'ADMIN_PORTAL_REQUIRED',
+    });
+  }
 
   const { accessToken, refreshToken: platformRefresh } = generateTokenPair(
     platformUser.id,

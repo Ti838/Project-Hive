@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
-import { getExactDeviceDetails } from '@/lib/deviceFingerprint';
 import { BrandLogo } from '@/components/brand';
 import { useBrandStore } from '@/lib/brandConfig';
 
@@ -54,9 +53,6 @@ export default function AdminLoginPage() {
 
   const onSubmit = async (data: Form) => {
     setServerError('');
-    const deviceMeta = await getExactDeviceDetails();
-
-    // 1. Try Root Super-Admin (.env credentials via /api/admin/auth/login)
     try {
       const superRes = await api.admin.superAdminLogin(data.email, data.password);
       const adminUser = (superRes as any)?.user || (superRes as any)?.admin;
@@ -66,25 +62,9 @@ export default function AdminLoginPage() {
         router.push('/admin');
         return;
       }
-    } catch (_) {}
-
-    // 2. Fallback to Database Role Admin Login (/api/auth/login with role check)
-    try {
-      const res = await api.auth.login(data.email, data.password, deviceMeta);
-      if (res.ok && res.user && (res.user.role === 'admin' || res.user.role === 'super_admin' || res.user.role === 'moderator')) {
-        login(res.user, res.accessToken, res.refreshToken);
-        router.push('/admin');
-        return;
-      }
-
-      if (res.ok && res.user && res.user.role !== 'admin' && res.user.role !== 'super_admin') {
-        setServerError('Access denied: Your account does not have administrative privileges.');
-        return;
-      }
-
-      setServerError(res.error || 'Invalid administrator email or passkey');
+      setServerError(superRes.error || 'Invalid administrator email or passkey');
     } catch (err: any) {
-      setServerError(err?.message || 'Authentication failed. Please verify credentials.');
+      setServerError(err?.message || 'Invalid administrator email or passkey');
     }
   };
 
