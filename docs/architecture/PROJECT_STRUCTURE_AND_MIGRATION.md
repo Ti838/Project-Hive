@@ -41,8 +41,12 @@
   `teams.crud.controller.js`, `teams.membership.controller.js`, `teams.shared.js`)
   behind compatibility facades (`messages.controller.js`,
   `friends.controller.js`, `teams.controller.js`).
-- Large frontend modules remain, including team detail, settings, API client,
-  landing hero, people, register, feed, and shared types. Refactor them by
+- Shared frontend domain types (`src/types/{user,team,messaging,feed,ai,github,admin}.ts`)
+  and the shared API transport/client modules (`src/lib/api-client/*`) are
+  split by domain behind compatibility barrels (`src/types/index.ts`,
+  `src/lib/api.ts`).
+- Large frontend modules remain, including team detail, settings,
+  landing hero, people, register, and feed. Refactor them by
   feature with behavior validation rather than rewriting the application
   wholesale.
 
