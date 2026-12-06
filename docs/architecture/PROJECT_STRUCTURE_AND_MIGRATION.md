@@ -18,6 +18,9 @@
   socket events and voice recording to messaging hooks, while profile actions,
   uploads, identity, tabs, and loading states have separate modules. These are
   incremental refactors, not a complete frontend architecture migration.
+- The admin HTTP handlers are split across domain-specific controller modules;
+  `admin.controller.js` remains a compatibility re-export boundary for existing
+  route and application imports.
 - Other large modules remain, including team detail, settings, API client,
   landing hero, and several backend controllers. Refactor them by feature with
   behavior validation rather than rewriting the application wholesale.

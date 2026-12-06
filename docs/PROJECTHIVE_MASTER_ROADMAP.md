@@ -13,9 +13,9 @@
 | :--- | :--- | :--- |
 | Frontend | `npm run build` completed and generated 41 routes | Compile and type-check only; no end-to-end or device-matrix sign-off |
 | Frontend lint | Changed messaging and feed files pass ESLint | Repository-wide frontend lint has not been run |
-| Feature architecture | Messaging page is 494 lines and profile view is 475 lines after extracting feature hooks/components | Other large frontend modules and backend controllers still need incremental refactoring |
+| Feature architecture | Messaging page is 494 lines and profile view is 475 lines after extracting feature hooks/components; the 1,185-line admin controller is now split into domain modules behind its existing export surface | Other large frontend modules and backend controllers still need incremental refactoring |
 | Backend unit tests | 6 isolated unit tests pass | Does not verify database integration or external providers |
-| Backend lint | Lint completes with 0 errors and 74 warnings | Existing warnings remain |
+| Backend lint | Lint completes with 0 errors and 75 warnings after the admin controller split | Existing warnings remain |
 | Dependency audit | Root and frontend audit report 0 vulnerabilities; backend production dependencies report 0 | Backend full audit reports 5 moderate development-toolchain findings in ESLint's glob/rimraf dependency chain; no breaking forced upgrade applied |
 | Backend integration | Integration suite requires a dedicated Supabase test database | Not run; production database must not be used |
 | Public frontend probe | Homepage returned HTTP 200 on 2026-12-06 | Single request from this environment |
