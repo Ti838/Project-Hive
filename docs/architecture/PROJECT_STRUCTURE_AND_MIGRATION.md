@@ -29,6 +29,11 @@
   `posts.engagement.controller.js`, `posts.metadata.controller.js`, and
   `posts.shared.js`, with `posts.controller.js` preserved as a compatibility
   re-export facade.
+- Authentication handlers are split across `auth.local.controller.js`,
+  `auth.password.controller.js`, `auth.oauth.controller.js`, and
+  `auth.shared.js` behind `auth.controller.js`; AI provider cascade and
+  capability prompts live in `ai.providers.js` and `ai.capabilities.js` behind
+  `ai.controller.js`.
 - Other large modules remain, including team detail, settings, API client,
   landing hero, and other backend controllers. Refactor them by feature with
   behavior validation rather than rewriting the application wholesale.
