@@ -25,6 +25,10 @@
   `users.discovery.controller.js`, `users.skills.controller.js`,
   `users.account.controller.js`, and `users.shared.js`, with
   `users.controller.js` preserved as a compatibility re-export facade.
+- The feed/posts HTTP handlers are split across `posts.feed.controller.js`,
+  `posts.engagement.controller.js`, `posts.metadata.controller.js`, and
+  `posts.shared.js`, with `posts.controller.js` preserved as a compatibility
+  re-export facade.
 - Other large modules remain, including team detail, settings, API client,
   landing hero, and other backend controllers. Refactor them by feature with
   behavior validation rather than rewriting the application wholesale.
