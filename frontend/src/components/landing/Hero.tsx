@@ -26,7 +26,7 @@ export function Hero() {
 
       <div className="relative z-10 max-w-5xl mx-auto flex flex-col items-center text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 backdrop-blur-md shadow-sm mb-6 transition-transform hover:scale-105 cursor-pointer">
-          <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
           <span className="text-xs font-semibold text-primary tracking-wide">{brand.name} is Live</span>
           <span className="text-muted-foreground/60 text-xs">•</span>
           <span className="text-xs text-muted-foreground hidden sm:inline">{brand.tagline}</span>

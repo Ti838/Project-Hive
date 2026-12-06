@@ -287,30 +287,20 @@ export function Topbar() {
           </button>
         </div>
 
-        {/* ─── Right Section: Socket Status, Theme, Notifications & Profile ── */}
+        {/* ─── Right Section: Reconnect Notice, Theme, Notifications & Profile ── */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
-          {/* Real-time Socket Indicator Dot */}
-          <div
-            className="flex items-center gap-2 px-2.5 py-1 rounded-full text-xs bg-muted/40 border border-border/50 select-none"
-            title={isConnected ? 'Real-time WebSocket connected' : 'Reconnecting to real-time gateway...'}
-          >
-            <span className="relative flex h-2 w-2">
-              {isConnected && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              )}
-              <span
-                className={cn(
-                  'relative inline-flex rounded-full h-2 w-2 transition-all',
-                  isConnected
-                    ? 'bg-emerald-500 glow-primary'
-                    : 'bg-amber-500 animate-pulse'
-                )}
-              />
-            </span>
-            <span className="hidden xl:inline text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
-              {isConnected ? 'Live' : 'Syncing'}
-            </span>
-          </div>
+          {/* Show socket indicator only when disconnected/reconnecting */}
+          {!isConnected && (
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-amber-500/10 border border-amber-500/30 select-none"
+              title="Reconnecting to real-time gateway..."
+            >
+              <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+              <span className="hidden sm:inline text-[10px] font-semibold tracking-wide text-amber-600 dark:text-amber-400">
+                Reconnecting
+              </span>
+            </div>
+          )}
 
           {/* Mobile Search Trigger Icon */}
           <button

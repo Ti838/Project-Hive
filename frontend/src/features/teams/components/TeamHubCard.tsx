@@ -111,7 +111,7 @@ export function TeamHubCard({
 
           {(team.status === 'recruiting' || (team as any).is_open) && (
             <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-xl w-fit font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <span>Recruiting Members</span>
             </div>
           )}

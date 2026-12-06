@@ -117,7 +117,7 @@ export function HiveAIHeader({
         {/* Right: Hive AI Status & Actions */}
         <div className="flex items-center gap-2 shrink-0">
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-muted/60 border border-border/60 text-[11px] font-mono text-muted-foreground">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             <span className="text-foreground font-semibold">Hive AI</span>
             <span className="text-border">·</span>
             <span className="text-emerald-500 font-medium">Online</span>

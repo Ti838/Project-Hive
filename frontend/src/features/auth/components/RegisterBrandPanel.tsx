@@ -32,7 +32,7 @@ export function RegisterBrandPanel({ firstName, lastName, university }: Register
               Student Identity Pass
             </span>
             <span className="text-[10px] font-bold text-emerald-500 dark:text-emerald-400 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               NEW MEMBER
             </span>
           </div>
