@@ -115,12 +115,12 @@ export function AdminMobileDrawer({
 
             <div className="flex items-center gap-1.5 pt-1">
               <Link
-                href="/dashboard"
+                href="/"
                 onClick={onClose}
                 className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer border border-border"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Student App</span>
+                <span>Public Site</span>
               </Link>
 
               <button

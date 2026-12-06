@@ -139,12 +139,14 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
-      if (user?.role === 'admin' || user?.role === 'super_admin') {
-        router.replace('/admin');
-      } else {
-        router.replace('/dashboard');
-      }
+    if (
+      !isLoading &&
+      isAuthenticated &&
+      user?.role !== 'admin' &&
+      user?.role !== 'super_admin' &&
+      user?.role !== 'moderator'
+    ) {
+      router.replace('/dashboard');
     }
   }, [isAuthenticated, isLoading, user, router]);
 

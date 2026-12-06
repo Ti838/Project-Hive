@@ -2,7 +2,7 @@
 // ─── App Shell Layout (authenticated pages) ───────────────────────────────────
 
 import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuthStore } from '@/lib/store';
 import { api } from '@/lib/api';
@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, isAuthenticated, login } = useAuthStore();
 
   // Initialise socket connection for authenticated users
@@ -25,16 +26,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Initialise live notification chimes (Discord/Facebook procedural sound engine)
   useNotificationSounds();
 
-  // Revalidate user on mount without demoting admin role
+  // Strictly isolate administrator sessions from student app routes
+  useEffect(() => {
+    if (isAuthenticated && (user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'moderator')) {
+      router.replace('/admin');
+    }
+  }, [isAuthenticated, user, router]);
+
+  // Revalidate student user on mount
   useEffect(() => {
     if (!isAuthenticated) return;
+    if (user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'moderator') return;
     api.users.me().then((res) => {
       if (res.ok && res.id) {
         const token = localStorage.getItem('access_token') ?? '';
         const refresh = localStorage.getItem('refresh_token') ?? '';
         const updatedUser = {
           ...(res as import('@/types').User),
-          role: user?.role === 'admin' ? 'admin' : (res.role || 'user'),
+          role: res.role || 'user',
         };
         login(updatedUser, token, refresh);
       }
