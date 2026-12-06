@@ -293,33 +293,56 @@ export default function AdminDashboardPage() {
   const [recentLogs, setRecentLogs] = useState<AdminAuditLog[]>([]);
   const [liveSocketCount, setLiveSocketCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<string>('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchDashboardData = async (silent = false) => {
     try {
       if (!silent) setIsRefreshing(true);
+      setTelemetryError(null);
       const [statsRes, healthRes, logsRes] = await Promise.allSettled([
         api.admin.getStats(),
         api.admin.getHealth(),
         api.admin.getAuditLogs({ page: 1, limit: 6 }),
       ]);
 
-      if (statsRes.status === 'fulfilled' && statsRes.value?.ok !== false) {
-        setStats(statsRes.value);
-        if (typeof statsRes.value?.activeSockets === 'number') {
-          setLiveSocketCount(statsRes.value.activeSockets);
+      const errors: string[] = [];
+
+      if (statsRes.status === 'fulfilled') {
+        if (statsRes.value?.ok !== false) {
+          setStats(statsRes.value);
+          if (typeof statsRes.value?.activeSockets === 'number') {
+            setLiveSocketCount(statsRes.value.activeSockets);
+          }
+        } else {
+          errors.push(statsRes.value.error || `Stats error (HTTP ${statsRes.value.status})`);
         }
+      } else {
+        errors.push('Stats request failed');
       }
-      if (healthRes.status === 'fulfilled' && healthRes.value?.ok !== false) {
-        setHealth(healthRes.value);
+
+      if (healthRes.status === 'fulfilled') {
+        if (healthRes.value?.ok !== false) {
+          setHealth(healthRes.value);
+        } else {
+          errors.push(healthRes.value.error || `Health error (HTTP ${healthRes.value.status})`);
+        }
+      } else {
+        errors.push('Health request failed');
       }
+
       if (logsRes.status === 'fulfilled' && logsRes.value?.logs) {
         setRecentLogs(logsRes.value.logs);
       }
+
+      if (errors.length > 0) {
+        setTelemetryError(errors[0]);
+      }
       setLastRefreshed(new Date().toLocaleTimeString());
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load admin telemetry', err);
+      setTelemetryError(err?.message || 'Failed to load admin telemetry');
     } finally {
       setLoading(false);
       if (!silent) setIsRefreshing(false);
@@ -366,11 +389,80 @@ export default function AdminDashboardPage() {
   const aiService = findService('Groq') || findService('Gemini');
   const mailService = findService('Brevo') || findService('Mail') || findService('SMTP');
 
-  const getBadgeTone = (ok: boolean | undefined, healthyTone: string, degradedTone = 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400') =>
-    ok === false ? degradedTone : healthyTone;
+  const resolveHealthNode = (
+    svc: typeof dbService,
+    defaultBadge: string,
+    healthyTone: string,
+    degradedTone = 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400',
+    fallbackStatus?: string
+  ) => {
+    if (svc) {
+      return {
+        status: svc.status,
+        badge: svc.badge || (svc.ok === false ? 'DEGRADED' : defaultBadge),
+        badgeColor: svc.ok === false ? degradedTone : healthyTone,
+      };
+    }
+    if (fallbackStatus) {
+      return {
+        status: fallbackStatus,
+        badge: defaultBadge,
+        badgeColor: healthyTone,
+      };
+    }
+    if (!loading) {
+      return {
+        status: telemetryError || 'Telemetry unavailable',
+        badge: 'UNREACHABLE',
+        badgeColor: 'bg-rose-500/10 border-rose-500/20 text-rose-500',
+      };
+    }
+    return {
+      status: 'Checking...',
+      badge: 'PENDING',
+      badgeColor: 'bg-muted border-border text-muted-foreground',
+    };
+  };
+
+  const dbNode = resolveHealthNode(
+    dbService,
+    'HEALTHY',
+    'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400',
+    'bg-rose-500/10 border-rose-500/20 text-rose-500',
+    typeof health?.database?.latencyMs === 'number' ? `Latency: ${health.database.latencyMs}ms` : undefined
+  );
+  const livekitNode = resolveHealthNode(
+    livekitService,
+    'ACTIVE',
+    'bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400'
+  );
+  const aiNode = resolveHealthNode(
+    aiService,
+    'ONLINE',
+    'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400',
+    'bg-rose-500/10 border-rose-500/20 text-rose-500'
+  );
+  const mailNode = resolveHealthNode(
+    mailService,
+    'SECURE',
+    'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+  );
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
+      {/* ─── Telemetry Alert Banner ─────────────────────────────────────── */}
+      {telemetryError && (
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs flex items-center justify-between gap-3">
+          <span>{telemetryError} — Click Sync Telemetry or re-sign in if your session expired.</span>
+          <button
+            type="button"
+            onClick={() => fetchDashboardData(false)}
+            className="px-3 py-1.5 rounded-lg bg-rose-500 text-white font-semibold hover:bg-rose-600 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       {/* ─── Hero Overview Bar ─────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-card border border-border shadow-xs">
         <div>
@@ -463,9 +555,9 @@ export default function AdminDashboardPage() {
             label="PostgreSQL / Supabase"
             sublabel="Primary persistence cluster"
             icon={Database}
-            status={dbService?.status || (typeof health?.database?.latencyMs === 'number' ? `Latency: ${health.database.latencyMs}ms` : 'Checking...')}
-            badge={dbService?.badge || (health?.database?.status === 'degraded' ? 'DEGRADED' : 'HEALTHY')}
-            badgeColor={getBadgeTone(dbService?.ok ?? health?.database?.status !== 'degraded', 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400', 'bg-rose-500/10 border-rose-500/20 text-rose-500')}
+            status={dbNode.status}
+            badge={dbNode.badge}
+            badgeColor={dbNode.badgeColor}
             loading={loading}
           />
 
@@ -473,9 +565,9 @@ export default function AdminDashboardPage() {
             label="LiveKit SFU WebRTC"
             sublabel="Audio/Video media pipeline"
             icon={Zap}
-            status={livekitService?.status || 'Checking...'}
-            badge={livekitService?.badge || (livekitService?.ok === false ? 'STANDBY' : 'ACTIVE')}
-            badgeColor={getBadgeTone(livekitService?.ok, 'bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400')}
+            status={livekitNode.status}
+            badge={livekitNode.badge}
+            badgeColor={livekitNode.badgeColor}
             loading={loading}
           />
 
@@ -483,9 +575,9 @@ export default function AdminDashboardPage() {
             label="Groq / Gemini AI Cascade"
             sublabel="Multimodal intelligence"
             icon={Activity}
-            status={aiService?.status || 'Checking...'}
-            badge={aiService?.badge || (aiService?.ok === false ? 'OFFLINE' : 'ONLINE')}
-            badgeColor={getBadgeTone(aiService?.ok, 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400', 'bg-rose-500/10 border-rose-500/20 text-rose-500')}
+            status={aiNode.status}
+            badge={aiNode.badge}
+            badgeColor={aiNode.badgeColor}
             loading={loading}
           />
 
@@ -493,9 +585,9 @@ export default function AdminDashboardPage() {
             label="Brevo / SMTP Mail Relay"
             sublabel="Transactional deliveries"
             icon={Server}
-            status={mailService?.status || 'Checking...'}
-            badge={mailService?.badge || (mailService?.ok === false ? 'FALLBACK' : 'SECURE')}
-            badgeColor={getBadgeTone(mailService?.ok, 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400')}
+            status={mailNode.status}
+            badge={mailNode.badge}
+            badgeColor={mailNode.badgeColor}
             loading={loading}
           />
         </div>

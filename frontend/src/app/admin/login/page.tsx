@@ -38,7 +38,7 @@ export default function AdminLoginPage() {
 
   // Redirect if already logged in as administrator
   useEffect(() => {
-    if (!isLoading && isAuthenticated && (user?.role === 'admin' || user?.role === 'super_admin')) {
+    if (!isLoading && isAuthenticated && (user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'moderator')) {
       router.replace('/admin');
     }
   }, [isAuthenticated, isLoading, user, router]);
@@ -98,7 +98,7 @@ export default function AdminLoginPage() {
           </div>
 
           {/* Logged in as student warning */}
-          {isAuthenticated && user && user.role !== 'admin' && user.role !== 'super_admin' && (
+          {isAuthenticated && user && user.role !== 'admin' && user.role !== 'super_admin' && user.role !== 'moderator' && (
             <div className="mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs">
               <p className="font-semibold text-amber-600 dark:text-amber-400 mb-1">Signed in as Student ({user.email})</p>
               <p className="text-[11px] text-muted-foreground mb-2">This workstation is strictly restricted to verified administrators.</p>
