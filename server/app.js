@@ -19,7 +19,7 @@ import friendsRoutes from './routes/friends.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import { adminDevRouter } from './routes/admin.routes.js';
 import { adminLogin } from './controllers/admin.auth.controller.js';
-import { getFlags, createReport } from './controllers/admin.controller.js';
+import { getFlags, createReport, getBrandingConfig } from './controllers/admin.controller.js';
 import { authMiddleware } from './middleware/auth.js';
 import postsRoutes from './routes/posts.routes.js';
 import storiesRoutes from './routes/stories.routes.js';
@@ -314,6 +314,9 @@ app.get('/api/stats', async (req, res) => {
   }
 });
 
+// Public branding configuration (customizable via Admin portal)
+app.get('/api/branding', getBrandingConfig);
+
 // Auth and Admin routes are exempted from maintenance mode
 app.use('/api/auth', authRoutes);
 app.post('/api/admin/auth/login', adminLogin);
@@ -327,7 +330,7 @@ if (process.env.NODE_ENV !== 'production') {
 app.use('/api', (req, res, next) => {
   const FLAGS = getFlags();
   // Allow system requests through
-  if (req.path === '/health' || req.path === '/public-stats' || req.path === '/security/enclave-status') {
+  if (req.path === '/health' || req.path === '/public-stats' || req.path === '/security/enclave-status' || req.path === '/branding') {
     return next();
   }
   if (FLAGS.maintenanceMode) {

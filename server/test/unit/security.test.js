@@ -18,10 +18,12 @@ const [
   { generateAccessToken, verifyAccessToken },
   { requireAdminToken },
   { hasAdminRole },
+  { normalizeBranding, sanitizeBrandAssetUrl },
 ] = await Promise.all([
   import('../../utils/jwt.utils.js'),
   import('../../controllers/admin.auth.controller.js'),
   import('../../middleware/adminAuth.js'),
+  import('../../controllers/admin.shared.js'),
 ]);
 
 function createResponse() {
@@ -166,4 +168,24 @@ test('schema and migration do not grant broad anon/authenticated read policies o
   assert.match(liveMigration, /DROP POLICY IF EXISTS "read dm_requests" ON "public"\."dm_requests"/i);
   assert.match(schema, /REVOKE EXECUTE ON FUNCTION "public"\."enforce_user_immutability"\(\) FROM PUBLIC, anon, authenticated/i);
   assert.match(liveMigration, /REVOKE EXECUTE ON FUNCTION "public"\."enforce_user_immutability"\(\) FROM PUBLIC, anon, authenticated/i);
+});
+
+test('branding sanitization rejects unsafe asset URLs and preserves customized brand fields', () => {
+  assert.equal(sanitizeBrandAssetUrl('javascript:alert(1)', '/logo.png'), '/logo.png');
+  assert.equal(sanitizeBrandAssetUrl('data:image/svg+xml;base64,PHN2Zz4=', '/logo.png'), '/logo.png');
+  assert.equal(sanitizeBrandAssetUrl('https://cdn.example.com/logo.png', '/logo.png'), 'https://cdn.example.com/logo.png');
+
+  const normalized = normalizeBranding({
+    name: 'CampusForge',
+    nameHighlight: 'Forge',
+    dashboardBadge: 'Research Workspace',
+    logo: 'https://cdn.example.com/custom.png',
+    orgUrl: 'javascript:alert(1)',
+  });
+
+  assert.equal(normalized.name, 'CampusForge');
+  assert.equal(normalized.nameHighlight, 'Forge');
+  assert.equal(normalized.dashboardBadge, 'Research Workspace');
+  assert.equal(normalized.logo, 'https://cdn.example.com/custom.png');
+  assert.equal(normalized.orgUrl, 'https://bita-studio.vercel.app/');
 });

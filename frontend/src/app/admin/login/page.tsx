@@ -20,7 +20,8 @@ import {
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
 import { getExactDeviceDetails } from '@/lib/deviceFingerprint';
-import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
+import { BrandLogo } from '@/components/brand';
+import { useBrandStore } from '@/lib/brandConfig';
 
 const schema = z.object({
   email: z.string().email('Please enter a valid administrator email'),
@@ -29,6 +30,7 @@ const schema = z.object({
 type Form = z.infer<typeof schema>;
 
 export default function AdminLoginPage() {
+  const brand = useBrandStore((state) => state.brand);
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
 
@@ -220,15 +222,15 @@ export default function AdminLoginPage() {
       {/* ── Footer ─────────────────────────────────────────────────── */}
       <footer className="w-full py-4 text-center text-xs text-muted-foreground border-t border-border flex items-center justify-center gap-2">
         <a
-          href={BRAND_CONFIG.organization.url}
+          href={brand.organization.url}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-          title={`${BRAND_CONFIG.organization.name} — ${BRAND_CONFIG.organization.tagline}`}
+          title={`${brand.organization.name} — ${brand.organization.tagline}`}
         >
           <BrandLogo variant="org" size="xs" />
         </a>
-        <span>&copy; {new Date().getFullYear()} {BRAND_CONFIG.name}. A flagship product of <a href={BRAND_CONFIG.organization.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground hover:text-primary transition-colors">{BRAND_CONFIG.organization.name}</a>. All rights reserved.</span>
+        <span>&copy; {new Date().getFullYear()} {brand.name}. A flagship product of <a href={brand.organization.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground hover:text-primary transition-colors">{brand.organization.name}</a>. All rights reserved.</span>
       </footer>
     </div>
   );

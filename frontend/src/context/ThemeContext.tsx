@@ -3,6 +3,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useAuthStore } from '@/lib/store';
+import { useBrandStore } from '@/lib/brandConfig';
 import { api } from '@/lib/api';
 
 export type Theme = 'light' | 'dark' | 'system';
@@ -55,6 +56,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     setThemeState(initialTheme);
     applyThemeToDOM(initialTheme);
+    useBrandStore.getState().fetchBranding();
   }, []);
 
   // Sync if user settings load/change from cloud

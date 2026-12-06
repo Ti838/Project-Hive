@@ -13,6 +13,7 @@ import {
   getAuditLogs, getAdminHealth, getClientTelemetry,
   getDeviceStats, getUserSessionsAdmin, revokeSessionAdmin,
   getSecurityPosture, triggerBreakGlass,
+  getBrandingConfig, updateBrandingConfig,
 } from '../controllers/admin.controller.js';
 import { supabaseAdmin } from '../config/supabase.js';
 
@@ -62,6 +63,8 @@ router.delete('/tickets/:id',           deleteTicket);
 // ── System Flags & Platform Controls ───────────────────
 router.get('/flags',                    getSystemFlags);
 router.patch('/flags',                  updateFlags);
+router.get('/branding',                 getBrandingConfig);
+router.patch('/branding',               updateBrandingConfig);
 
 // ── Audit Ledger ───────────────────────────────────────
 router.get('/audit-logs',               getAuditLogs);

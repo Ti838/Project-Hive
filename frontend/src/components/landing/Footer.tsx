@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { BrandLogo, BRAND_CONFIG } from '@/components/brand';
+import { BrandLogo } from '@/components/brand';
+import { useBrandStore } from '@/lib/brandConfig';
 
 export function Footer() {
+  const brand = useBrandStore((state) => state.brand);
   return (
     <footer className="w-full border-t border-border/80 bg-background/95 text-foreground selection:bg-primary/20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 py-12 sm:py-16 lg:py-20">
@@ -14,7 +16,7 @@ export function Footer() {
             <BrandLogo variant="full" size="md" linkTo="/" />
             
             <p className="text-sm text-muted-foreground leading-relaxed max-w-sm">
-              {BRAND_CONFIG.description}
+              {brand.description}
             </p>
 
             <div className="pt-2 flex items-center gap-3 text-muted-foreground">
@@ -69,37 +71,37 @@ export function Footer() {
         <div className="pt-8 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
           <div className="flex items-center gap-2.5">
             <a
-              href={BRAND_CONFIG.organization.url}
+              href={brand.organization.url}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
-              title={`${BRAND_CONFIG.organization.name} — ${BRAND_CONFIG.organization.tagline}`}
+              title={`${brand.organization.name} — ${brand.organization.tagline}`}
             >
               <BrandLogo variant="org" size="xs" />
             </a>
             <p>
-              &copy; {new Date().getFullYear()} {BRAND_CONFIG.name}. A flagship product engineered by{' '}
+              &copy; {new Date().getFullYear()} {brand.name}. A flagship product engineered by{' '}
               <a
-                href={BRAND_CONFIG.organization.url}
+                href={brand.organization.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-bold text-foreground hover:text-primary transition-colors"
               >
-                {BRAND_CONFIG.organization.name}
+                {brand.organization.name}
               </a>.
             </p>
           </div>
           
           <div className="flex items-center gap-6">
-            <Link href={BRAND_CONFIG.urls.terms} className="hover:text-foreground transition-colors">Terms</Link>
-            <Link href={BRAND_CONFIG.urls.privacy} className="hover:text-foreground transition-colors">Privacy</Link>
+            <Link href={brand.urls.terms} className="hover:text-foreground transition-colors">Terms</Link>
+            <Link href={brand.urls.privacy} className="hover:text-foreground transition-colors">Privacy</Link>
             <a
-              href={BRAND_CONFIG.organization.url}
+              href={brand.organization.url}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-foreground transition-colors font-semibold text-primary"
             >
-              {BRAND_CONFIG.organization.name} Official
+              {brand.organization.name} Official
             </a>
             <Link href="/login" className="hover:text-foreground transition-colors">Sign In</Link>
           </div>
