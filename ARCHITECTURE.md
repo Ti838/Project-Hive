@@ -42,6 +42,7 @@ graph TD
 ## 3. Comprehensive Documentation Links
 
 - [Complete Architecture Specifications](./docs/architecture/SYSTEM_ARCHITECTURE.md)
+- [Verified Project Structure & Migration Map](./docs/architecture/PROJECT_STRUCTURE_AND_MIGRATION.md)
 - [Database Schema & ERD](./docs/architecture/DATA_MODELS_AND_ERD.md)
 - [Security Architecture & RBAC Matrix](./docs/security/SECURITY_ARCHITECTURE.md)
 - [RESTful API Reference](./docs/api/API_REFERENCE.md)

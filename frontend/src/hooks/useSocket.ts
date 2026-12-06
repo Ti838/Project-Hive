@@ -1,7 +1,7 @@
 'use client';
 // ─── useSocket — Socket.IO React Hook ─────────────────────────────────────────
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { useAuthStore, useSocketStore } from '@/lib/store';
 import { getAccessToken } from '@/lib/api';
@@ -111,6 +111,8 @@ export function useSocket(options: UseSocketOptions = {}) {
   const { isAuthenticated } = useAuthStore();
   const { setConnected, addOnlineUser, removeOnlineUser, updateUserPresence } = useSocketStore();
   const socketRef = useRef<Socket | null>(null);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -160,15 +162,45 @@ export function useSocket(options: UseSocketOptions = {}) {
     const onStatusUpdate = (data: StatusUpdate) => {
       if (data.status === 'online') addOnlineUser(data.userId);
       else removeOnlineUser(data.userId);
-      options.onStatusUpdate?.(data);
+      optionsRef.current.onStatusUpdate?.(data);
     };
 
     const onUserStatusChanged = (data: { userId: string; status: string; onlineStatus?: string }) => {
       if (data?.userId) {
         updateUserPresence(data.userId, data.status, data.onlineStatus);
-        options.onUserStatusChanged?.(data);
+        optionsRef.current.onUserStatusChanged?.(data);
       }
     };
+
+    const onMessage = (msg: SocketMessage) => optionsRef.current.onMessage?.(msg);
+    const onIncomingCall = (event: CallEvent) => optionsRef.current.onIncomingCall?.(event);
+    const onTyping = (data: { userId: string }) => optionsRef.current.onTyping?.(data);
+    const onStopTyping = (data: { userId: string }) => optionsRef.current.onStopTyping?.(data);
+    const onNotification = (data: unknown) => optionsRef.current.onNotification?.(data);
+    const onWhiteboardDraw = (data: WhiteboardDrawPayload) => optionsRef.current.onWhiteboardDraw?.(data);
+    const onWhiteboardClear = () => optionsRef.current.onWhiteboardClear?.();
+    const onReaction = (data: Parameters<NonNullable<UseSocketOptions['onReaction']>>[0]) =>
+      optionsRef.current.onReaction?.(data);
+    const onReadReceipt = (data: Parameters<NonNullable<UseSocketOptions['onReadReceipt']>>[0]) =>
+      optionsRef.current.onReadReceipt?.(data);
+    const onConversationNewMessage = (data: Parameters<NonNullable<UseSocketOptions['onConversationNewMessage']>>[0]) =>
+      optionsRef.current.onConversationNewMessage?.(data);
+    const onMessageDelivered = (data: Parameters<NonNullable<UseSocketOptions['onMessageDelivered']>>[0]) =>
+      optionsRef.current.onMessageDelivered?.(data);
+    const onRelationshipUpdate = (data: Parameters<NonNullable<UseSocketOptions['onRelationshipUpdate']>>[0]) =>
+      optionsRef.current.onRelationshipUpdate?.(data);
+    const onPostNew = (data: Parameters<NonNullable<UseSocketOptions['onPostNew']>>[0]) =>
+      optionsRef.current.onPostNew?.(data);
+    const onPostReacted = (data: Parameters<NonNullable<UseSocketOptions['onPostReacted']>>[0]) =>
+      optionsRef.current.onPostReacted?.(data);
+    const onPostComment = (data: Parameters<NonNullable<UseSocketOptions['onPostComment']>>[0]) =>
+      optionsRef.current.onPostComment?.(data);
+    const onPostCommentDeleted = (data: Parameters<NonNullable<UseSocketOptions['onPostCommentDeleted']>>[0]) =>
+      optionsRef.current.onPostCommentDeleted?.(data);
+    const onPostDeleted = (data: Parameters<NonNullable<UseSocketOptions['onPostDeleted']>>[0]) =>
+      optionsRef.current.onPostDeleted?.(data);
+    const onPostPollVoted = (data: Parameters<NonNullable<UseSocketOptions['onPostPollVoted']>>[0]) =>
+      optionsRef.current.onPostPollVoted?.(data);
 
     // ── Register listeners ─────────────────────────────────────────────────────
     socket.on('connect', onConnect);
@@ -178,24 +210,24 @@ export function useSocket(options: UseSocketOptions = {}) {
     socket.on('status:update', onStatusUpdate);
     socket.on('user:status_changed', onUserStatusChanged);
 
-    if (options.onMessage) socket.on('message:received', options.onMessage);
-    if (options.onIncomingCall) socket.on('call:incoming', options.onIncomingCall);
-    if (options.onTyping) socket.on('user:typing', options.onTyping);
-    if (options.onStopTyping) socket.on('user:stop-typing', options.onStopTyping);
-    if (options.onNotification) socket.on('notification:new', options.onNotification);
-    if (options.onWhiteboardDraw) socket.on('whiteboard:draw', options.onWhiteboardDraw);
-    if (options.onWhiteboardClear) socket.on('whiteboard:clear', options.onWhiteboardClear);
-    if (options.onReaction) socket.on('message:reaction', options.onReaction);
-    if (options.onReadReceipt) socket.on('message:read_receipt', options.onReadReceipt);
-    if (options.onConversationNewMessage) socket.on('conversation:new_message', options.onConversationNewMessage);
-    if (options.onMessageDelivered) socket.on('message:delivered', options.onMessageDelivered);
-    if (options.onRelationshipUpdate) socket.on('social:relationship-update', options.onRelationshipUpdate);
-    if (options.onPostNew) socket.on('post:new', options.onPostNew);
-    if (options.onPostReacted) socket.on('post:reacted', options.onPostReacted);
-    if (options.onPostComment) socket.on('post:comment', options.onPostComment);
-    if (options.onPostCommentDeleted) socket.on('post:comment-deleted', options.onPostCommentDeleted);
-    if (options.onPostDeleted) socket.on('post:deleted', options.onPostDeleted);
-    if (options.onPostPollVoted) socket.on('post:poll-voted', options.onPostPollVoted);
+    if (optionsRef.current.onMessage) socket.on('message:received', onMessage);
+    if (optionsRef.current.onIncomingCall) socket.on('call:incoming', onIncomingCall);
+    if (optionsRef.current.onTyping) socket.on('user:typing', onTyping);
+    if (optionsRef.current.onStopTyping) socket.on('user:stop-typing', onStopTyping);
+    if (optionsRef.current.onNotification) socket.on('notification:new', onNotification);
+    if (optionsRef.current.onWhiteboardDraw) socket.on('whiteboard:draw', onWhiteboardDraw);
+    if (optionsRef.current.onWhiteboardClear) socket.on('whiteboard:clear', onWhiteboardClear);
+    if (optionsRef.current.onReaction) socket.on('message:reaction', onReaction);
+    if (optionsRef.current.onReadReceipt) socket.on('message:read_receipt', onReadReceipt);
+    if (optionsRef.current.onConversationNewMessage) socket.on('conversation:new_message', onConversationNewMessage);
+    if (optionsRef.current.onMessageDelivered) socket.on('message:delivered', onMessageDelivered);
+    if (optionsRef.current.onRelationshipUpdate) socket.on('social:relationship-update', onRelationshipUpdate);
+    if (optionsRef.current.onPostNew) socket.on('post:new', onPostNew);
+    if (optionsRef.current.onPostReacted) socket.on('post:reacted', onPostReacted);
+    if (optionsRef.current.onPostComment) socket.on('post:comment', onPostComment);
+    if (optionsRef.current.onPostCommentDeleted) socket.on('post:comment-deleted', onPostCommentDeleted);
+    if (optionsRef.current.onPostDeleted) socket.on('post:deleted', onPostDeleted);
+    if (optionsRef.current.onPostPollVoted) socket.on('post:poll-voted', onPostPollVoted);
 
     return () => {
       socket.off('connect', onConnect);
@@ -204,29 +236,31 @@ export function useSocket(options: UseSocketOptions = {}) {
       socket.off('error', onError);
       socket.off('status:update', onStatusUpdate);
       socket.off('user:status_changed', onUserStatusChanged);
-      if (options.onMessage) socket.off('message:received', options.onMessage);
-      if (options.onIncomingCall) socket.off('call:incoming', options.onIncomingCall);
-      if (options.onTyping) socket.off('user:typing', options.onTyping);
-      if (options.onStopTyping) socket.off('user:stop-typing', options.onStopTyping);
-      if (options.onNotification) socket.off('notification:new', options.onNotification);
-      if (options.onWhiteboardDraw) socket.off('whiteboard:draw', options.onWhiteboardDraw);
-      if (options.onWhiteboardClear) socket.off('whiteboard:clear', options.onWhiteboardClear);
-      if (options.onReaction) socket.off('message:reaction', options.onReaction);
-      if (options.onReadReceipt) socket.off('message:read_receipt', options.onReadReceipt);
-      if (options.onConversationNewMessage) socket.off('conversation:new_message', options.onConversationNewMessage);
-      if (options.onMessageDelivered) socket.off('message:delivered', options.onMessageDelivered);
-      if (options.onRelationshipUpdate) socket.off('social:relationship-update', options.onRelationshipUpdate);
-      if (options.onPostNew) socket.off('post:new', options.onPostNew);
-      if (options.onPostReacted) socket.off('post:reacted', options.onPostReacted);
-      if (options.onPostComment) socket.off('post:comment', options.onPostComment);
-      if (options.onPostCommentDeleted) socket.off('post:comment-deleted', options.onPostCommentDeleted);
-      if (options.onPostDeleted) socket.off('post:deleted', options.onPostDeleted);
-      if (options.onPostPollVoted) socket.off('post:poll-voted', options.onPostPollVoted);
+      socket.off('message:received', onMessage);
+      socket.off('call:incoming', onIncomingCall);
+      socket.off('user:typing', onTyping);
+      socket.off('user:stop-typing', onStopTyping);
+      socket.off('notification:new', onNotification);
+      socket.off('whiteboard:draw', onWhiteboardDraw);
+      socket.off('whiteboard:clear', onWhiteboardClear);
+      socket.off('message:reaction', onReaction);
+      socket.off('message:read_receipt', onReadReceipt);
+      socket.off('conversation:new_message', onConversationNewMessage);
+      socket.off('message:delivered', onMessageDelivered);
+      socket.off('social:relationship-update', onRelationshipUpdate);
+      socket.off('post:new', onPostNew);
+      socket.off('post:reacted', onPostReacted);
+      socket.off('post:comment', onPostComment);
+      socket.off('post:comment-deleted', onPostCommentDeleted);
+      socket.off('post:deleted', onPostDeleted);
+      socket.off('post:poll-voted', onPostPollVoted);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, setConnected, addOnlineUser, removeOnlineUser, updateUserPresence]);
 
-  return {
-    socket: socketRef.current,
+  return useMemo(() => ({
+    get socket() {
+      return socketRef.current;
+    },
     joinRoom: (roomId: string) => socketRef.current?.emit('join:room', { roomId }),
     leaveRoom: () => socketRef.current?.emit('leave:room'),
     sendMessage: (roomId: string, content: string, extra?: Record<string, unknown>) =>
@@ -249,5 +283,5 @@ export function useSocket(options: UseSocketOptions = {}) {
       socketRef.current?.emit('call:hangup', data),
     emitWhiteboardDraw: (data: unknown) => socketRef.current?.emit('whiteboard:draw', data),
     emitWhiteboardClear: () => socketRef.current?.emit('whiteboard:clear'),
-  };
+  }), []);
 }

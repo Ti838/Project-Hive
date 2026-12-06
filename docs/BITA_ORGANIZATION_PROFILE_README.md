@@ -22,7 +22,7 @@
 
 ## 🏛️ About BITA
 
-**BITA** is a technology organization dedicated to engineering high-velocity, human-centered platforms that bridge academic collaboration, software tooling, and artificial intelligence. We architect resilient systems characterized by zero-trust security, sub-100ms latency ergonomics, and meticulously unified design systems.
+**BITA** is a technology organization focused on human-centered platforms for academic collaboration, software tooling, and artificial intelligence. Security, performance, and design claims for individual products should be supported by their own implementation and verification evidence.
 
 - 🌐 **Official Website**: [bita-studio.vercel.app](https://bita-studio.vercel.app/)
 - 🏢 **Tagline**: *Building Ideas. Engineering the Future.*
@@ -37,20 +37,20 @@
 - **Live Platform**: [projecthive-bd.vercel.app](https://projecthive-bd.vercel.app)
 - **Source Code**: [Ti838/Project-Hive](https://github.com/Ti838/Project-Hive)
 - **Core Capabilities**:
-  - 👥 **Smart Squad Matchmaking**: Multidimensional skill-matching across 50+ university campuses.
-  - 🎙️ **LiveKit 4K SFU Calling**: Managed WebRTC low-latency audio/video conference rooms with screen share.
-  - ⚡ **Real-Time Messenger**: Socket.IO direct and squad messaging with procedural audio chimes.
-  - 🧠 **HiveMind Multimodal AI**: Multi-tier cascading AI studio (Groq LLaMA 3.3 70B & Google Gemini 1.5 Flash).
-  - 🛡️ **Zero-Trust Admin Console**: Complete operational oversight with real-time PostgreSQL telemetry.
+  - 👥 **Team discovery**: Search and collaboration features for student teams.
+  - 🎙️ **LiveKit calling integration**: WebRTC audio/video and screen-share features when provider credentials are configured.
+  - ⚡ **Messaging**: Socket.IO-based direct and team messaging features.
+  - 🧠 **AI integrations**: AI-backed features may use configured providers; availability depends on deployment credentials and provider status.
+  - 🛡️ **Admin console**: Administrative routes for platform management; complete operational coverage has not been verified.
 - **Tech Stack**: Next.js 16 (App Router) · React 19 · TypeScript · Supabase PostgreSQL · LiveKit SFU · Express 4.x.
 
 ---
 
 ## 🛠️ Engineering Principles
 
-1. **Obsidian Precision**: Every interface is designed with uncompromising visual hierarchy, tactile micro-interactions (`tap-press`), and adaptive dark/light tokens.
-2. **Zero-Trust Security**: Defense-in-depth architecture adhering to OWASP ASVS 5.0.0 Level 2 standards.
-3. **Real-Time Performance**: Native WebSocket clusters and selective pub-sub architecture minimizing event loop lag.
+1. **Visual design**: Shared interface tokens and responsive layouts guide the product's presentation.
+2. **Security**: Security controls are implemented in the codebase; independent standards compliance and production effectiveness have not been certified.
+3. **Realtime features**: Socket.IO supports realtime application events; performance and availability have not been independently measured.
 
 ---
 

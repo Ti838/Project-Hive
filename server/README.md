@@ -3,83 +3,65 @@
 ## Quick Start
 
 ```bash
-npm install
+cd server
+npm ci
+# Copy .env.example to .env using your shell.
+# Set the required Supabase and JWT values in .env before starting.
+npm run dev      # Development
 npm start        # Production
-npm run dev      # Development (nodemon)
 ```
 
 ## Environment Variables
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `GEMINI_API_KEY` | No | — | Google Gemini AI key (free at aistudio.google.com) |
-| `MONGODB_URI` | No | in-memory | MongoDB connection string |
-| `JWT_SECRET` | No | auto-generated | JWT signing secret |
-| `JWT_REFRESH_SECRET` | No | auto-generated | Refresh token secret |
+| `SUPABASE_URL` | Yes | — | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | — | Server-side Supabase service-role key; never expose to the frontend |
+| `SUPABASE_ANON_KEY` | No | service-role client fallback | Supabase public key for the server's public client |
+| `JWT_SECRET` | Production | ephemeral key in development | HMAC signing secret; production may instead use an RSA key pair |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin login | — | Admin login configuration; register the account with the configured email |
 | `PORT` | No | `5000` | Server port |
 | `NODE_ENV` | No | `development` | Environment |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Calls | — | LiveKit token and media configuration |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | AI | — | Optional AI provider credentials |
+| `REDIS_URL` | No | — | Optional Redis for shared cache and Socket.IO scaling |
 
-## Architecture
+See [`.env.example`](./.env.example) for the complete variable template. Do not
+commit real credentials.
+
+## Current Backend Layout
 
 ```
 server/
-├── server.js          # HTTP + Socket.IO bootstrap
-├── app.js             # Express app, middleware, route registration
-├── models/            # Mongoose schemas
-│   ├── User.js        # avatar, bannerImage, isBanned, completionPercentage
-│   ├── Team.js
-│   ├── Project.js
-│   ├── Message.js
-│   ├── Notification.js
-│   ├── FriendRequest.js
-│   └── JoinRequest.js
-├── routes/            # Express routers (53 endpoints total)
-├── controllers/       # Business logic
-├── middleware/
-│   ├── auth.js        # authMiddleware, optionalAuthMiddleware
-│   └── errorHandler.js
-├── config/
-│   ├── db.js          # MongoDB + in-memory fallback
-│   └── gemini.js      # Gemini AI initialization
-└── services/
-    └── socket.service.js  # Real-time Socket.IO events
+├── server.js             # HTTP and Socket.IO bootstrap
+├── app.js                # Express middleware and route registration
+├── config/               # Supabase, Redis, and provider setup
+├── controllers/          # HTTP request handlers
+├── database/schema.sql   # PostgreSQL schema
+├── middleware/           # Authentication, rate limits, validation, errors
+├── routes/               # Feature routers
+├── services/             # Business and integration services
+├── integration/          # Opt-in tests requiring a dedicated Supabase test project
+└── test/unit/            # Tests that run without external services
 ```
 
-## Key User Model Fields
+The backend is a modular Express application backed by Supabase PostgreSQL. There
+is no MongoDB or in-memory database fallback in the current implementation.
 
-```js
-{
-  firstName, lastName, email, passwordHash,
-  avatar,       // base64 data URL or external URL
-  bannerImage,  // base64 data URL or external URL  
-  avatarColor,  // CSS hex fallback color
-  bio, university, major, yearOfStudy,
-  skills: [{ name, level, endorsements }],
-  github, linkedin, portfolio,
-  status,       // 'available' | 'busy' | 'not-looking'
-  role,         // 'student' | 'admin' | 'user'
-  isBanned,     // boolean
-  isPublic,     // boolean
-  completionPercentage,  // 0-100, auto-calculated
-  friends: [ObjectId],
-  onlineStatus  // 'online' | 'offline'
-}
+## Validation
+
+```bash
+npm test             # Unit tests; no Supabase credentials required
+npm run test:integration
+npm run lint
 ```
 
-## Socket.IO Events
+Integration tests require `TEST_SUPABASE_URL` and
+`TEST_SUPABASE_SERVICE_ROLE_KEY` for an isolated test database. Local Supabase
+URLs are allowed by default. To use a dedicated remote test project, also set
+`ALLOW_REMOTE_TEST_SUPABASE=true`; never point these variables at production.
+See the [WebSocket event contract](../docs/api/WEBSOCKET_EVENTS.md) for the
+documented Socket.IO protocol.
 
-| Event | Direction | Description |
-|-------|-----------|-------------|
-| `register` | Client→Server | Register user socket on login |
-| `join_room` | Client→Server | Join team chat room |
-| `send_message` | Client→Server | Send message to room |
-| `new_message` | Server→Client | Broadcast message to room |
-| `typing` | Client→Server | Typing indicator |
-| `user_typing` | Server→Client | Broadcast typing state |
-| `disconnect` | Auto | Set user offline |
-
-## Database Notes
-
-- **Development**: Uses `mongodb-memory-server` — no MongoDB installation needed
-- **Production**: Set `MONGODB_URI` to your MongoDB Atlas or self-hosted connection string
-- Data is **not persisted** between restarts in dev mode (in-memory)
+The target folder boundaries and incremental migration rules are described in
+the [Project Structure & Migration Map](../docs/architecture/PROJECT_STRUCTURE_AND_MIGRATION.md).

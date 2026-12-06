@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://bita-studio.vercel.app/"><img src="https://img.shields.io/badge/Organization-BITA-0066FF?style=for-the-badge&logo=vercel&logoColor=white" alt="BITA Official Website" /></a>
   <a href="https://projecthive-bd.vercel.app"><img src="https://img.shields.io/badge/Frontend-Next.js%2016%20App%20Router-black?style=for-the-badge&logo=nextdotjs" alt="Next.js 16" /></a>
-  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react" alt="React 19" /></a>
+  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19.2.8-61DAFB?style=for-the-badge&logo=react" alt="React 19.2.8" /></a>
   <a href="https://projecthive-backend.onrender.com"><img src="https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-46E3B7?style=for-the-badge&logo=node.js" alt="Node.js Express" /></a>
   <a href="https://supabase.com"><img src="https://img.shields.io/badge/Database-Supabase%20PostgreSQL-3ECF8E?style=for-the-badge&logo=supabase" alt="Supabase PostgreSQL" /></a>
   <a href="https://socket.io"><img src="https://img.shields.io/badge/Realtime-Socket.IO%204.x-010101?style=for-the-badge&logo=socketdotio" alt="Socket.IO" /></a>
@@ -30,10 +30,10 @@
 ## 📑 Table of Contents
 1. [Documentation Portal & Architecture Specs (`docs/`)](#-documentation-portal--technical-specifications)
 2. [Executive Overview](#-executive-overview)
-3. [Live Deployments & Infrastructure](#-live-deployments--infrastructure)
+3. [Deployment Targets & Observed Availability](#-deployment-targets--observed-availability)
 4. [Master System Architecture](#-master-system-architecture)
-5. [Database Entity-Relationship Architecture (16 Tables)](#-database-entity-relationship-architecture-16-tables)
-6. [Zero-Trust Security & Row Level Security (RLS) Flow](#-zero-trust-security--row-level-security-rls-flow)
+5. [Database Entity-Relationship Architecture (35 Schema Tables)](#database-entity-relationship-architecture-35-schema-tables)
+6. [Security and Row-Level Security (RLS) Status](#security-and-row-level-security-rls-status)
 7. [LiveKit WebRTC Call State Machine](#-livekit-webrtc-call-state-machine)
 8. [Cascading Multimodal AI Engine](#-cascading-multimodal-ai-engine)
 9. [Two-Way Helpline & Support Management](#-two-way-helpline--support-management)
@@ -65,31 +65,31 @@ Detailed engineering blueprints, API references, security threat models, and set
 
 ## 🌟 Executive Overview
 
-**ProjectHive** is an industrial-grade collaborative platform designed to transform how university students, researchers, and aspiring founders build teams, manage hackathon sprints, communicate in real time, and incubate technical software.
+**ProjectHive** is a full-stack collaboration application for student teams. The
+repository contains a Next.js web client, an Express API, Socket.IO features,
+and Supabase database integration. Its route inventory includes account,
+profile, team, project, messaging, feed, support, and admin areas.
 
-Engineered to the visual and reliability benchmarks of **Discord, WhatsApp, GitHub, and Linear**, ProjectHive delivers:
-- **Discord-Grade Academic Squads (`/teams/[id]`)**: Real-time recruitment status indicators, applicant evaluation drawers, leadership delegation, and room-scoped team chat.
-- **WhatsApp-Grade Real-Time Messaging (`/messages`)**: Socket.IO bi-directional communication, delivery state tracking (`sent` → `delivered` → `read`), interactive emoji reactions, and clipboard screenshot pasting (`Ctrl+V`).
-- **LiveKit Cloud SFU Audio/Video Calling**: Low-latency multi-peer calling with dynamic bitrate adaptation and a floating Picture-in-Picture (PiP) ambient widget.
-- **Google Classroom & Canvas-Grade Academic Mesh**: Sprint milestone countdowns, rubric criteria checklists, and GitHub deliverable turn-ins.
-- **Notion-Grade Markdown Project Wikis**: Collaborative documentation boards with persistent real-time database storage.
-- **Cascading Multimodal AI ("HiveMind AI")**: Sub-second reasoning via Groq Cloud (Llama 3.3 70B), visual analysis via Google Gemini 2.5 Flash, and free failover pools via OpenRouter, paired with Browser Web Speech API for voice dictation.
-- **Two-Way Connected Helpline System (`/help` ↔ `/admin/support`)**: Unified student ticketing interface with real-time status notifications, admin investigation tools, and internal staff notes.
-- **Industrial Zero-Trust Security**: 100% Row Level Security (RLS) enforcement, database-level anti-privilege escalation triggers, folder-isolated object storage, and tamper-proof admin audit logging.
+These routes and integrations describe checked-in implementation, not verified
+production capabilities. Real-time messaging, video, AI, email, and database
+flows require configured services and end-to-end testing before they can be
+claimed as operational.
 
 ---
 
-## 🌐 Live Deployments & Infrastructure
+## 🌐 Deployment Targets & Observed Availability
 
-| Tier | Component | Environment | Live Endpoint | Status |
+| Tier | Component | Environment | Endpoint | Observed status (2026-12-06) |
 |:---|:---|:---|:---|:---:|
-| 🌐 **Client** | Next.js 16 App Router | Vercel Edge | [projecthive-bd.vercel.app](https://projecthive-bd.vercel.app) | `ACTIVE` |
-| 👑 **Admin** | Super Admin Command Center | Vercel Edge | [projecthive-bd.vercel.app/admin/login](https://projecthive-bd.vercel.app/admin/login) | `ACTIVE` |
-| ⚙️ **API Gateway** | Express 5 REST Engine | Render.com | [projecthive-backend.onrender.com/api](https://projecthive-backend.onrender.com/api) | `ACTIVE` |
-| 🔌 **WebSocket** | Socket.IO Event Hub | Render.com | `wss://projecthive-backend.onrender.com` | `ACTIVE` |
-| 🗄️ **Database** | Supabase PostgreSQL 15+ | Singapore Cluster | `iekfvgjxkmgduxdvkuxf.supabase.co` | `ACTIVE` |
-| 🎙️ **Media SFU** | LiveKit Cloud Media Hub | LiveKit Global | `wss://project-hive-o0q9p17e.livekit.cloud` | `ACTIVE` |
-| 📧 **Mail Relay** | Brevo Transactional SMTP | Brevo Cloud | `smtp-relay.brevo.com:587` | `ACTIVE` |
+| 🌐 **Client** | Next.js 16 App Router | Vercel Edge | [projecthive-bd.vercel.app](https://projecthive-bd.vercel.app) | Homepage returned HTTP 200 |
+| 👑 **Admin** | Super Admin Command Center | Vercel Edge | [projecthive-bd.vercel.app/admin/login](https://projecthive-bd.vercel.app/admin/login) | Not independently probed |
+| ⚙️ **API Gateway** | Express 4 REST Engine | Render.com | [projecthive-backend.onrender.com/api](https://projecthive-backend.onrender.com/api) | No response within 15 seconds |
+| 🔌 **WebSocket** | Socket.IO Event Hub | Render.com | `wss://projecthive-backend.onrender.com` | Not tested; backend HTTP probe timed out |
+| 🗄️ **Database** | Supabase PostgreSQL | Supabase | Configured through environment | Service health and region not verified |
+| 🎙️ **Media SFU** | LiveKit integration | External provider | Configured through environment | Not tested |
+| 📧 **Mail Relay** | Transactional SMTP | External provider | `smtp-relay.brevo.com:587` | Not tested |
+
+These are single probes from the current environment, not continuous monitoring. A timeout does not by itself prove a service outage; verify provider dashboards and logs before making an operational claim.
 
 ---
 
@@ -118,7 +118,7 @@ graph TD
 
     %% Backend Gateway
     subgraph Backend_Gateway ["Backend Gateway (Render.com Node.js Engine)"]
-        ExpressRouter["Express 5 REST API Gateway"]
+        ExpressRouter["Express 4 REST API Gateway"]
         AuthMiddleware["JWT Authentication & KeySigner Guard"]
         RateLimiter["express-rate-limit (OWASP Top 10)"]
         SocketCluster["Socket.IO 4.x WebSocket Hub"]
@@ -127,7 +127,7 @@ graph TD
     end
 
     %% AI Cluster
-    subgraph AI_Inference_Cluster ["Cascading AI Cluster (100% Free Tier)"]
+    subgraph AI_Inference_Cluster ["Multi-Provider AI Services (usage limits and pricing vary)"]
         GroqTier["Tier 1: Groq Cloud (Llama-3.3-70B-versatile)"]
         GeminiTier["Tier 2: Google Gemini 2.5 Flash (Vision & Text)"]
         OpenRouterTier["Tier 3: OpenRouter Free Failover Pool"]
@@ -136,7 +136,7 @@ graph TD
 
     %% Persistence & Media
     subgraph Persistence_Media ["Cloud Infrastructure & Real-Time Media"]
-        PostgresCluster[("Supabase PostgreSQL Cluster (Singapore)")]
+        PostgresCluster[("Supabase PostgreSQL (region not verified)")]
         StorageBuckets["Supabase S3 Buckets (avatars, banners, attachments, resumes)"]
         LiveKitCloud["LiveKit Cloud SFU Media Server"]
         BrevoSMTP["Brevo SMTP Transactional Mailer"]
@@ -174,233 +174,33 @@ graph TD
 
 ---
 
-## 🗄️ Database Entity-Relationship Architecture (16 Tables)
+## Database Entity-Relationship Architecture (35 Schema Tables)
 
-The entire persistent database is consolidated into a **single canonical master file**:  
-📁 [`server/database/schema.sql`](file:///c:/Users/TIMON/Desktop/Project-Hive/server/database/schema.sql)
-
-```mermaid
-erDiagram
-    users ||--o{ user_settings : "1-to-1 preferences"
-    users ||--o{ teams : "leads"
-    users ||--o{ team_members : "joins"
-    teams ||--o{ team_members : "contains"
-    users ||--o{ projects : "authors"
-    teams ||--o{ projects : "owns"
-    projects ||--o{ tasks : "contains"
-    users ||--o{ tasks : "assigned"
-    conversations ||--o{ messages : "contains"
-    users ||--o{ messages : "sends"
-    call_sessions ||--o{ call_participants : "tracks"
-    users ||--o{ call_participants : "participates"
-    users ||--o{ posts : "publishes"
-    posts ||--o{ post_comments : "receives"
-    users ||--o{ post_comments : "writes"
-    users ||--o{ notifications : "receives"
-    users ||--o{ support_tickets : "submits"
-    users ||--o{ admin_audit_logs : "audited"
-
-    users {
-        uuid id PK "gen_random_uuid()"
-        string email UK "Student email"
-        string password_hash "Bcrypt 12 rounds"
-        string first_name
-        string last_name
-        string role "user | moderator | admin | super_admin"
-        boolean is_verified
-        boolean is_banned
-        integer strikes "3 strikes threshold"
-        string university
-        string major
-        string department
-        string academic_year
-        jsonb skills
-        jsonb interests
-        timestamptz created_at
-    }
-
-    user_settings {
-        uuid user_id PK,FK
-        string theme "light | dark | system"
-        jsonb privacy
-        jsonb notifications
-        jsonb ai_preferences
-    }
-
-    teams {
-        uuid id PK
-        string name
-        string description
-        string category
-        uuid leader_id FK
-        integer max_members
-        string status "open | closed"
-        jsonb rules
-        timestamptz created_at
-    }
-
-    team_members {
-        uuid id PK
-        uuid team_id FK
-        uuid user_id FK
-        string role "leader | maintainer | member"
-        timestamptz joined_at
-    }
-
-    projects {
-        uuid id PK
-        string title
-        string description
-        uuid owner_id FK
-        uuid team_id FK
-        string status "planning | in-development | completed"
-        string github_url
-        string demo_url
-        jsonb tech_stack
-        integer upvotes
-    }
-
-    tasks {
-        uuid id PK
-        uuid project_id FK
-        string title
-        string status "todo | in_progress | review | done"
-        string priority "low | normal | high | urgent"
-        uuid assigned_to FK
-        timestamptz due_date
-    }
-
-    conversations {
-        uuid id PK
-        string type "direct | group | team"
-        uuid target_id
-    }
-
-    messages {
-        uuid id PK
-        uuid conversation_id FK
-        string room_id
-        uuid sender_id FK
-        string content
-        string type
-        string file_url
-        jsonb reactions
-        boolean is_read
-    }
-
-    call_sessions {
-        uuid id PK
-        string room_name UK
-        string call_type "audio | video"
-        uuid initiator_id FK
-        string status "initiated | connected | ended"
-        integer duration_seconds
-    }
-
-    call_participants {
-        uuid id PK
-        uuid call_id FK
-        uuid user_id FK
-        string role "initiator | participant"
-        integer duration_seconds
-    }
-
-    posts {
-        uuid id PK
-        uuid author_id FK
-        string content
-        jsonb media_urls
-        jsonb tags
-        integer upvotes
-        jsonb poll_data
-    }
-
-    post_comments {
-        uuid id PK
-        uuid post_id FK
-        uuid author_id FK
-        string content
-        uuid parent_id FK
-    }
-
-    notifications {
-        uuid id PK
-        uuid user_id FK
-        string type
-        string title
-        string message
-        jsonb data
-        boolean is_read
-    }
-
-    support_tickets {
-        uuid id PK
-        string ticket_number UK "PH-YYYY-XXXXXX"
-        uuid user_id FK
-        string subject
-        string category
-        string priority "low | normal | urgent"
-        string status "Open | Waiting for Admin | Waiting for User | Resolved | Closed"
-        jsonb messages
-    }
-
-    admin_audit_logs {
-        uuid id PK
-        uuid admin_id FK
-        string admin_email
-        string action
-        string target_type
-        string target_id
-        jsonb details
-        string ip_address
-    }
-
-    system_flags {
-        string key PK "maintenanceMode, registrationEnabled, emailVerification"
-        boolean value
-        timestamptz updated_at
-    }
-```
+The repository schema defines 35 public tables. See the [database schema and RLS status](./docs/architecture/DATA_MODELS_AND_ERD.md) for the table inventory, selected foreign keys, and limitations. The SQL source is [`server/database/schema.sql`](./server/database/schema.sql); production database state has not been independently verified.
 
 ---
 
-## 🔒 Zero-Trust Security & Row Level Security (RLS) Flow
+## Security and Row-Level Security (RLS) Status
 
-Security is not assumed; it is enforced deterministically at the database kernel level through PostgreSQL Row Level Security (RLS) policies and immutable triggers:
+The schema enables RLS on all 35 public table definitions, and a backend unit test checks this source-level invariant. Policy semantics and deployed grants are not independently verified. The backend uses a Supabase service-role client, which bypasses RLS, so server-side authentication and ownership checks remain essential. Do not treat RLS activation alone as proof of row isolation or compliance.
 
 ```mermaid
-flowchart TD
-    Request([Database Execution Request]) --> AuthGate{Who is calling?}
-
-    AuthGate -->|SUPABASE_SERVICE_ROLE_KEY| BackendWorker[Node.js Express / System Admin API]
-    BackendWorker --> ServiceRoleBypass[Policy: service_role_all_* -> Full Access Granted]
-
-    AuthGate -->|Authenticated User JWT| TableRouter{Target Entity}
-
-    TableRouter -->|users Table Update| TriggerGuard{tr_user_immutability Check}
-    TriggerGuard -->|Modifying role, is_banned, strikes| BlockEscalation[❌ Privilege Escalation Blocked Exception]
-    TriggerGuard -->|Updating bio, avatar, skills| AllowSelfUpdate[✅ Permitted: auth.uid == id]
-
-    TableRouter -->|user_settings| SettingsCheck{auth.uid == user_id}
-    SettingsCheck -->|True| AllowSettings[✅ Access Granted]
-    SettingsCheck -->|False| BlockIDOR1[❌ IDOR Blocked]
-
-    TableRouter -->|support_tickets| TicketCheck{auth.uid == user_id}
-    TicketCheck -->|True| AllowTicket[✅ View / Reply Permitted]
-    TicketCheck -->|False| BlockIDOR2[❌ IDOR Blocked: Private Support Ticket]
-
-    TableRouter -->|admin_audit_logs| BlockAudit[❌ Forbidden: Zero Client Policies Configured]
-
-    AuthGate -->|Anonymous Public Key| AnonRouter{Target Entity}
-    AnonRouter -->|posts, system_flags| AllowAnonRead[✅ Read-Only Permitted]
-    AnonRouter -->|users, tickets, messages, admin_logs| BlockAnon[❌ Access Denied: Authentication Required]
+flowchart LR
+    Browser["Browser client"] -->|HTTP / Socket.IO| API["Express API"]
+    API --> Auth["JWT and route authorization"]
+    Auth --> ServiceClient["Supabase service-role client"]
+    ServiceClient --> DB[("PostgreSQL; service role bypasses RLS")]
+    DirectClient["Direct Supabase client, if enabled"] --> RLS["RLS policies declared in schema"]
+    RLS --> DB
 ```
+
+This describes repository access paths, not a live security assessment. Review policies and deployed database state before release.
 
 ---
 
 ## 🎙️ LiveKit WebRTC Call State Machine
 
-Audio and video calls transition through a deterministic lifecycle, guaranteeing automatic reconnection, room cleanup, and zero orphaned sessions:
+The diagram shows intended client call states. It is not proof of provider availability, automatic recovery, or complete session cleanup:
 
 ```mermaid
 stateDiagram-v2
@@ -435,7 +235,7 @@ stateDiagram-v2
 
 ## 🤖 Cascading Multimodal AI Engine
 
-HiveMind AI features sub-second response times and zero-downtime reliability by cascading requests across multiple free-tier model providers:
+The AI integration can be configured with multiple providers. Response time, provider fallback behavior, availability, and pricing depend on code paths, credentials, quotas, and provider health; no latency or uptime guarantee is made:
 
 ```mermaid
 flowchart LR
@@ -542,7 +342,7 @@ frontend/src/app/
     ├── forgot-password/            # Password recovery dispatch
     ├── reset-password/             # Secure token-based password reset
     ├── verify-email/               # Email verification callback handler
-    ├── privacy/                    # Platform privacy policy (GDPR & FERPA aligned)
+    ├── privacy/                    # Platform privacy information (legal review pending)
     └── terms/                      # Platform terms of service
 ```
 
@@ -550,7 +350,7 @@ frontend/src/app/
 
 ## 🔌 Backend REST & WebSocket API Reference
 
-The Express 5 backend powers **14 modular route controllers** accessible under the `/api` prefix:
+The Express 4 backend powers **14 modular route controllers** accessible under the `/api` prefix:
 
 | Controller Module | Route Prefix | Primary Endpoints | Access Control |
 |:---|:---|:---|:---:|
@@ -595,8 +395,9 @@ NODE_ENV=development
 SUPABASE_URL=https://your-supabase-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
 JWT_SECRET=your-super-secure-jwt-secret-key-32-chars-min
-ADMIN_EMAIL=timonbiswas33@gmail.com
-ADMIN_PASSWORD=ProjectHive@Admin2026!
+# Use placeholders here; set real values only in the ignored server/.env file.
+ADMIN_EMAIL=admin@example.test
+ADMIN_PASSWORD=replace-with-a-unique-secret
 GROQ_API_KEY=your-groq-api-key
 GEMINI_API_KEY=your-gemini-api-key
 BREVO_API_KEY=your-brevo-api-key
@@ -611,9 +412,9 @@ NEXT_PUBLIC_LIVEKIT_URL=wss://your-livekit-project.livekit.cloud
 
 ### 3. Deploy Master Database Schema
 1. Open the **[Supabase Dashboard](https://supabase.com/dashboard)** $\rightarrow$ **SQL Editor**.
-2. Open [`server/database/schema.sql`](file:///c:/Users/TIMON/Desktop/Project-Hive/server/database/schema.sql).
-3. Copy all contents, paste into the SQL Editor, and click **Run**.
-4. The database is instantly provisioned with all 16 tables, RLS policies, triggers, and the pre-seeded super administrator!
+2. Review [`server/database/schema.sql`](./server/database/schema.sql).
+3. Apply it only to a new, dedicated test database first and verify the resulting schema and policies.
+4. The file defines 35 public tables and enables RLS for each. It does not create an administrator account; register using the address configured in `ADMIN_EMAIL` to create the account that the admin authorization middleware verifies. Do not run the schema wholesale against an existing or production database; use reviewed migrations.
 
 ### 4. Start Development Servers
 

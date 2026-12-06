@@ -19,6 +19,7 @@ graph TD
 
     Arch --> Arch1["SYSTEM_ARCHITECTURE.md"]
     Arch --> Arch2["DATA_MODELS_AND_ERD.md"]
+    Arch --> Arch3["PROJECT_STRUCTURE_AND_MIGRATION.md"]
 
     Sec --> Sec1["SECURITY_ARCHITECTURE.md"]
     Sec --> Sec2["AUDIT_REPORT.md"]
@@ -42,6 +43,8 @@ graph TD
 ### 1. Architecture & System Design
 - [**System Architecture Blueprint**](./architecture/SYSTEM_ARCHITECTURE.md): Complete system topologies, interactive workspace engine, real-time media SFU calling, cascading AI router, and request lifecycle diagrams.
 - [**Data Models & ERD Specifications**](./architecture/DATA_MODELS_AND_ERD.md): PostgreSQL entity-relationship diagrams, schema definitions, Row Level Security (RLS) policies, and performance indexes.
+- [**Project Structure & Migration Map**](./architecture/PROJECT_STRUCTURE_AND_MIGRATION.md): Verified current state, proposed feature boundaries, naming rules, and safe incremental migration gates.
+- [**Implementation Roadmap & Verification Ledger**](./PROJECTHIVE_MASTER_ROADMAP.md): Current test evidence, known blockers, and phased work that remains.
 
 ### 2. Security & Compliance
 - [**Security Architecture & RBAC Matrix**](./security/SECURITY_ARCHITECTURE.md): Defense-in-depth model, administrative physical boundary, live database privilege checks, and STRIDE threat mitigation.

@@ -1,31 +1,36 @@
-# PROJECTHIVE 🐝 — MASTER END-TO-END EXECUTION ROADMAP & STATUS LEDGER
+# PROJECTHIVE 🐝 — IMPLEMENTATION ROADMAP & VERIFICATION LEDGER
 
-> **Platform Version:** ProjectHive 2.0 (Industrial Release)  
-> **Status:** Phase 1 through Phase 12 Production Verification  
-> **Last Updated:** November 2026
+> **Status:** In progress; this document is not a production-readiness certification.
+> **Last Updated:** 2026-12-06
+>
+> Earlier phase-level “COMPLETE” labels are withdrawn because they were not tied
+> to acceptance tests or production evidence. The inventory below describes
+> implementation claims, not verified end-to-end behavior.
 
----
+## 1. Current Verification Snapshot
 
-## 1. Executive Implementation Scorecard
+| Area | Evidence | Current status and limits |
+| :--- | :--- | :--- |
+| Frontend | `npm run build` completed and generated 41 routes | Compile and type-check only; no end-to-end or device-matrix sign-off |
+| Frontend lint | Changed messaging and feed files pass ESLint | Repository-wide frontend lint has not been run |
+| Feature architecture | Messaging page is 494 lines and profile view is 475 lines after extracting feature hooks/components | Other large frontend modules and backend controllers still need incremental refactoring |
+| Backend unit tests | 6 isolated unit tests pass | Does not verify database integration or external providers |
+| Backend lint | Lint completes with 0 errors and 74 warnings | Existing warnings remain |
+| Dependency audit | Root and frontend audit report 0 vulnerabilities; backend production dependencies report 0 | Backend full audit reports 5 moderate development-toolchain findings in ESLint's glob/rimraf dependency chain; no breaking forced upgrade applied |
+| Backend integration | Integration suite requires a dedicated Supabase test database | Not run; production database must not be used |
+| Public frontend probe | Homepage returned HTTP 200 on 2026-12-06 | Single request from this environment |
+| Public backend probe | Root and `/api` requests timed out after 15 seconds on 2026-12-06 | Health is unverified; timeout is not proof of outage |
+| Security/RLS | Unit test confirms explicit RLS activation for all 35 schema tables | Policy semantics and deployed production behavior not independently verified |
+| Legal and privacy claims | Terms and privacy routes exist | Not reviewed against all actual data flows or legal requirements |
 
-| Phase | Milestone Name | Status | Verified Deliverables & Artifacts |
-| :--- | :--- | :---: | :--- |
-| **Phase 1** | Full Repository & Route Inventory | ✅ COMPLETE | 41/41 Next.js App Router routes mapped, zero orphaned pages |
-| **Phase 2** | UI/UX Reverse Engineering & Design System | ✅ COMPLETE | Obsidian slate surfaces (`#07090e`, `#0d1117`), amber accents (`#f59e0b`), Tailwind v4 tokens |
-| **Phase 3** | Public Website & Workspace Experience | ✅ COMPLETE | Interactive Linear/LiveKit/Slack workspace preview, centralized brand engine (`brandConfig.ts`), isolated auth subroutes |
-| **Phase 4** | User Application Ecosystem | ✅ COMPLETE | Dashboard, ProfileView, Teams Workspace, Projects Dev Hub, Messages, Feed, People, Help, Settings |
-| **Phase 5** | Separate Admin Command Center | ✅ COMPLETE | `/admin/login`, `/admin/security`, `/admin/users`, `/admin/support`, `/admin/audit`, `DesktopGate` |
-| **Phase 6** | Real-Time Interactions & Business Logic | ✅ COMPLETE | Socket.IO signaling, LiveKit 4K video calling, Voice Notes, Upvotes, Team invitations |
-| **Phase 7** | Backend Architecture & Micro-Gateways | ✅ COMPLETE | Express 4.x, LiveKit Server SDK, Brevo SMTP mail relay, Groq & Google Gemini AI cascade |
-| **Phase 8** | Database & Supabase Data Integrity | ✅ COMPLETE | 35 PostgreSQL tables, RLS policies, immutable audit logs, zero data reset |
-| **Phase 9** | Industrial Security & OWASP Hardening | ✅ COMPLETE | NIST zero-trust, bcrypt 12 salt rounds, timing-safe secrets, SecOps break-glass kill switch |
-| **Phase 10** | Performance & Adaptive Responsiveness | ✅ COMPLETE | Zero-hardcoded branding, dynamic `<BrandLogo />`, touch targets $\ge$ 44px, 320px–1920px verified |
-| **Phase 11** | End-to-End Test Suite Verification | ✅ COMPLETE | 7/7 Backend security tests passed (`7 pass, 0 fail`), 41/41 routes compiled (`Exit code 0`) |
-| **Phase 12** | Documentation & Production Audit | ✅ COMPLETE | Master Technical Dossiers in `docs/`, synced to GitHub `main` |
+These checks do not certify every route, user journey, production integration,
+security property, legal requirement, or deployment.
 
----
+## 2. Route and Feature Inventory (Not End-to-End Verification)
 
-## 2. Complete Route-by-Route Verification Matrix
+The checklist below is a legacy implementation inventory. A checked item does
+not mean its complete flow, live dependency, accessibility, or production
+configuration has been tested.
 
 ### Public Website
 - [x] `/` — High-conversion landing page with interactive 4-stage Workspace Preview (Squad Hub, Sprint Kanban, LiveKit SFU, HiveMind AI), BentoGrid, Showcase, Testimonials, FAQ, CTA, and Footer.
@@ -35,7 +40,7 @@
 - [x] `/reset-password` — Password reset form with cryptographic token verification.
 - [x] `/verify-email` — Transactional email verification landing with Brevo SMTP resend mechanism.
 - [x] `/terms` — Comprehensive terms of service modal and standalone route.
-- [x] `/privacy` — GDPR & university student data protection compliance route.
+- [x] `/privacy` — Privacy information route; legal compliance has not been certified.
 
 ### User Application (`/app`)
 - [x] `/dashboard` — Linear-grade KPI stat cards, active squad quick links, sprint progress, and activity stream.
@@ -50,7 +55,7 @@
 - [x] `/feed` — Social capstone feed with media mosaic, threaded comments, and emoji reactions.
 - [x] `/help` — Two-way support helpline integrated with the Admin support triage system.
 - [x] `/notifications` — Real-time notification center with category filtering and mark-all-read.
-- [x] `/settings` — User Security Center with 2FA, session manager, active IP detection, password change, and GDPR data export.
+- [x] `/settings` — Account and security settings route; individual flows have not been end-to-end verified.
 
 ### Separate Admin Application (`/admin`)
 - [x] `/admin/login` — Dedicated dark SecOps administrative authentication terminal.

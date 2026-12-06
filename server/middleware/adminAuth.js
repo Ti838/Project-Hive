@@ -1,6 +1,10 @@
 import { supabaseAdmin } from '../config/supabase.js';
 import { verifyAccessToken } from '../utils/jwt.utils.js';
 
+export function hasAdminRole(role) {
+  return role === 'admin' || role === 'super_admin';
+}
+
 /**
  * Enterprise Live Database-Backed Admin Authentication Middleware
  * 
@@ -58,8 +62,8 @@ export async function adminAuthMiddleware(req, res, next) {
       return res.status(403).json({ error: 'Access Denied: Administrative account is restricted or suspended', code: 'ACCOUNT_SUSPENDED' });
     }
 
-    if (adminUser.role !== 'admin') {
-      return res.status(403).json({ error: 'Forbidden: Insufficient security clearance (role !== admin)', code: 'ADMIN_CLEARANCE_REQUIRED' });
+    if (!hasAdminRole(adminUser.role)) {
+      return res.status(403).json({ error: 'Forbidden: Insufficient administrative role', code: 'ADMIN_CLEARANCE_REQUIRED' });
     }
 
     // Attach verified admin context
