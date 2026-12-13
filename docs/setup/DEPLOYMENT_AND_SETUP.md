@@ -56,10 +56,10 @@ Create local `.env` files based on the project configuration:
    LIVEKIT_API_SECRET=your_livekit_api_secret
 
    # Optional: VUI Labs API for user-requested voice-note and call translation
-   # Create a project key at https://vuilabs.cn/developer/projects and enable interpretation access.
+   # Create an international project key at https://www.vuilabs.ai/en/developer/projects.
    LUNA_API_KEY=your_luna_api_key
-   # Optional override; defaults to wss://api.vuilabs.cn/v1/interpret/stream
-   LUNA_WS_URL=wss://api.vuilabs.cn/v1/interpret/stream
+   # Optional override; defaults to wss://api.vuilabs.ai/v1/interpret/stream
+   LUNA_WS_URL=wss://api.vuilabs.ai/v1/interpret/stream
    
    # AI Cascade Engine
    GROQ_API_KEY=your_groq_api_key
