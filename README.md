@@ -248,7 +248,7 @@ flowchart LR
     ContentType -->|Image / Screenshot| GeminiTier[Google Gemini 2.5 Flash]
     ContentType -->|Text / Code Debug| GroqTier[Groq Cloud: Llama 3.3 70B]
 
-    GroqTier -->|Success (< 500ms)| Response([Synthesized Response])
+    GroqTier -->|"Success (< 500ms)"| Response([Synthesized Response])
     GroqTier -.->|Rate Limit / 429| GeminiTier
 
     GeminiTier -->|Success| Response
