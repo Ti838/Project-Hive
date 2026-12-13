@@ -29,10 +29,12 @@ test('Luna session authenticates server-side and streams PCM16 before finishing'
   const receivedFrames = [];
   let startPayload;
   const mock = await createMockLunaServer((ws, request) => {
-    assert.equal(request.headers.authorization, 'Bearer test-luna-key');
+    assert.equal(request.headers['x-api-key'], 'test-luna-key');
+    assert.equal(request.headers.authorization, undefined);
     ws.once('message', (data, isBinary) => {
       assert.equal(isBinary, false);
       startPayload = JSON.parse(data.toString());
+      ws.send(JSON.stringify({ type: 'session_opened', request_id: 'mock-request' }));
       ws.send(JSON.stringify({ type: 'started' }));
       ws.on('message', (frame, binary) => {
         if (binary) {
@@ -42,7 +44,7 @@ test('Luna session authenticates server-side and streams PCM16 before finishing'
         if (JSON.parse(frame.toString()).action === 'finish') {
           ws.send(JSON.stringify({ type: 'translation', text: 'Hello.' }));
           ws.send(JSON.stringify({ type: 'translation_complete', text: 'Hello.' }));
-          ws.send(JSON.stringify({ type: 'completed', request_id: 'mock-request' }));
+          ws.send(JSON.stringify({ type: 'completed' }));
         }
       });
     });

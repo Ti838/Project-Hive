@@ -10,7 +10,7 @@ export const LUNA_TARGET_LANGUAGES = new Set([
   'ar', 'sw', 'tr', 'ur', 'vi',
 ]);
 
-const DEFAULT_LUNA_WS_URL = 'wss://simultrans.lunalabs.cn/v1/realtime/translate';
+const DEFAULT_LUNA_WS_URL = 'wss://api.vuilabs.cn/v1/interpret/stream';
 const MAX_FRAME_BYTES = 32000;
 const MAX_VOICE_NOTE_BYTES = 1_440_000;
 const MAX_CALL_STREAM_AUDIO_BYTES = 19_200_000;
@@ -81,7 +81,7 @@ export function createLunaSession({
   }
 
   const ws = new WebSocket(parsedEndpoint.toString(), {
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: { 'X-API-Key': apiKey },
     handshakeTimeout: 20000,
     maxPayload: 1 << 20,
   });
@@ -91,6 +91,7 @@ export function createLunaSession({
   let finishRequested = false;
   let finishSent = false;
   let audioBytesSent = 0;
+  let requestId = null;
   const sessionStartedAt = Date.now();
   let translation = '';
   let startTimer;
@@ -178,6 +179,10 @@ export function createLunaSession({
       if (finishRequested) sendFinish();
       return;
     }
+    if (event.type === 'session_opened') {
+      if (typeof event.request_id === 'string') requestId = event.request_id;
+      return;
+    }
     if (event.type === 'translation') {
       if (typeof event.text === 'string') {
         translation += event.text;
@@ -201,7 +206,7 @@ export function createLunaSession({
       }
       completed = true;
       clearTimers();
-      resolveCompletion({ translation, requestId: event.request_id || null });
+      resolveCompletion({ translation, requestId: event.request_id || requestId });
       ws.close();
     }
   });

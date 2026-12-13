@@ -24,8 +24,8 @@ npm start        # Production
 | `NODE_ENV` | No | `development` | Environment |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Calls | — | LiveKit token and media configuration |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | AI | — | Optional AI provider credentials |
-| `LUNA_API_KEY` | Voice translation | — | Luna Public API key with simultaneous interpretation access |
-| `LUNA_WS_URL` | Voice translation | Luna Public API endpoint | Optional Luna WebSocket endpoint override |
+| `LUNA_API_KEY` | Voice translation | — | VUI Labs project API key with real-time interpretation access and quota; create it at https://vuilabs.cn/developer/projects |
+| `LUNA_WS_URL` | Voice translation | `wss://api.vuilabs.cn/v1/interpret/stream` | Optional VUI Labs WebSocket endpoint override |
 | `REDIS_URL` | No | — | Optional Redis for shared cache and Socket.IO scaling |
 
 See [`.env.example`](./.env.example) for the complete variable template. Do not
