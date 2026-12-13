@@ -29,6 +29,7 @@ graph TD
 
     Setup --> Set1["DEPLOYMENT_AND_SETUP.md"]
     Setup --> Set2["LIVEKIT_SFU_GUIDE.md"]
+    Setup --> Set3["Server & Luna Configuration"]
 
     UIUX --> UI1["DESIGN_SYSTEM.md"]
     UIUX --> UI2["3D_AND_AUTH_EXPERIENCE.md (Workspace & Auth Report)"]
@@ -56,6 +57,7 @@ graph TD
 
 ### 4. Setup, Deployment & Infrastructure
 - [**Local Development & Cloud Deployment Guide**](./setup/DEPLOYMENT_AND_SETUP.md): Step-by-step installation, environment variables checklist, Vercel frontend and Render backend configuration.
+- **Voice Translation Operations:** Keep `LUNA_API_KEY` in the backend secret manager only. Configure `LUNA_WS_URL` to `wss://api.vuilabs.ai/v1/interpret/stream` and verify through a real user audio flow rather than a health endpoint.
 - [**LiveKit Cloud SFU Setup Guide**](./setup/LIVEKIT_SFU_GUIDE.md): Managed WebRTC SFU configuration, token minting implementation, dynacast, and NAT traversal.
 
 ### 5. Design System & Visual Experience

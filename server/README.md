@@ -50,6 +50,26 @@ server/
 The backend is a modular Express application backed by Supabase PostgreSQL. There
 is no MongoDB or in-memory database fallback in the current implementation.
 
+## VUI Labs Voice Translation
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant API as Express/Socket.IO
+    participant VUI as VUI Labs WSS
+
+    Browser->>API: Authenticated voice note or call audio
+    API->>API: Verify saved opt-in settings and language pair
+    API->>VUI: WSS connect with X-API-Key
+    VUI-->>API: Translation events
+    API-->>Browser: Text translation or local caption
+```
+
+Voice notes use `POST /api/ai/translate-voice` and are limited to 45 seconds of
+16 kHz mono PCM16. Live calls use `luna:stream:*` Socket.IO events and local
+captions. The translated text is not rebroadcast to other call participants.
+Bengali is not currently an allowlisted source or target language.
+
 ## Validation
 
 ```bash

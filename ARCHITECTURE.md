@@ -15,7 +15,8 @@ graph TD
     Backend["Backend Gateway (Node.js / Express 4.18 on Render)"]
     Postgres["Persistence (Supabase PostgreSQL with RLS)"]
     LiveKit["Media SFU (LiveKit Cloud WebRTC SFU)"]
-    HiveMind["AI Cascade (Groq Llama 3.3 70B -> Gemini 2.5 Flash -> OpenRouter)"]
+    HiveMind["AI Cascade (Groq -> Gemini -> OpenRouter)"]
+    Luna["VUI Labs Live Interpretation (Voice Notes & Calls)"]
     SMTP["Transactional Email (Brevo SMTP Relay)"]
 
     Client --> WAF
@@ -25,6 +26,7 @@ graph TD
     Backend --> Postgres
     Backend --> LiveKit
     Backend --> HiveMind
+    Backend --> Luna
     Backend --> SMTP
 ```
 
