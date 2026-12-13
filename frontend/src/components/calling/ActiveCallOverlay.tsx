@@ -1,7 +1,7 @@
 ﻿'use client';
 // ─── ProjectHive — Active Call Overlay (Studio-Grade LiveKit SFU) ─────────────
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Mic,
   MicOff,
@@ -14,9 +14,12 @@ import {
   PhoneOff,
   Users,
   WifiOff,
+  Languages,
 } from 'lucide-react';
 import { useCallStore } from '@/lib/callStore';
+import { useAuthStore } from '@/lib/store';
 import type { ParticipantTrackItem } from '@/hooks/useLiveKitRoom';
+import { useCallTranslation } from '@/hooks/useCallTranslation';
 import { ParticipantTile } from './ParticipantTile';
 import { ScreenShareView } from './ScreenShareView';
 import { DeviceSettingsModal } from './DeviceSettingsModal';
@@ -38,6 +41,7 @@ export function ActiveCallOverlay({
 }) {
   const {
     session,
+    status,
     callDurationSeconds,
     networkQuality,
     isMuted,
@@ -53,6 +57,21 @@ export function ActiveCallOverlay({
   } = useCallStore();
 
   const [showSettings, setShowSettings] = useState(false);
+  const [liveTranslateEnabled, setLiveTranslateEnabled] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const translationEnabled = user?.settings?.translationEnabled === true;
+  const sourceLanguage = user?.settings?.translationSourceLanguage || 'zh';
+  const targetLanguage = user?.settings?.translationTargetLanguage || 'en';
+  const { captions, error: translationError } = useCallTranslation({
+    enabled: liveTranslateEnabled && translationEnabled && status === 'CONNECTED',
+    participants,
+    sourceLanguage,
+    targetLanguage,
+  });
+
+  useEffect(() => {
+    if (!translationEnabled || status !== 'CONNECTED') setLiveTranslateEnabled(false);
+  }, [status, translationEnabled]);
 
   const formatDuration = (secs: number) => {
     const m = Math.floor(secs / 60).toString().padStart(2, '0');
@@ -67,6 +86,17 @@ export function ActiveCallOverlay({
     : session?.targetProject
     ? session.targetProject.title
     : 'LiveKit Room';
+
+  const toggleLiveTranslation = () => {
+    if (!translationEnabled || status !== 'CONNECTED') return;
+    if (!liveTranslateEnabled) {
+      const confirmed = window.confirm(
+        'Live Translate sends other participants’ call audio to Luna for translation. Continue only if they are aware.'
+      );
+      if (!confirmed) return;
+    }
+    setLiveTranslateEnabled((enabled) => !enabled);
+  };
 
   // Responsive Grid Class based on participant count
   const getGridClass = () => {
@@ -203,6 +233,33 @@ export function ActiveCallOverlay({
             </div>
           </div>
         )}
+
+        {liveTranslateEnabled && (
+          <div
+            className="absolute bottom-1 left-1/2 -translate-x-1/2 z-20 w-[min(92%,42rem)] max-h-36 overflow-y-auto rounded-2xl border border-white/15 bg-black/75 px-4 py-3 text-white shadow-xl backdrop-blur-md"
+            aria-live="polite"
+          >
+            {captions.length ? (
+              <div className="space-y-2">
+                {captions.map((caption) => (
+                  <div key={caption.id} className="text-center">
+                    <p className="text-[10px] font-semibold text-white/60">{caption.speaker}</p>
+                    <p className="text-sm font-medium">{caption.translation}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-center text-xs text-white/70">
+                Waiting for other participants’ speech…
+              </p>
+            )}
+            {translationError && (
+              <p role="status" className="mt-2 text-center text-xs text-rose-300">
+                {translationError}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ─── Floating Frosted-Glass Pill Control Dock ─────────────────────── */}
@@ -265,6 +322,29 @@ export function ActiveCallOverlay({
           aria-label={isWhiteboardOpen ? 'Exit Whiteboard' : 'Open In-Call Whiteboard'}
         >
           <Presentation className="w-5 h-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleLiveTranslation}
+          disabled={!translationEnabled || status !== 'CONNECTED'}
+          className={cn(
+            'w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all tap-press cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+            liveTranslateEnabled
+              ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/40 border border-sky-300/50'
+              : 'bg-foreground/10 text-white hover:bg-foreground/20 border border-foreground/10'
+          )}
+          title={
+            !translationEnabled
+              ? 'Enable Luna translation in Settings first'
+              : liveTranslateEnabled
+                ? 'Turn Live Translate Off'
+                : 'Turn Live Translate On'
+          }
+          aria-label={liveTranslateEnabled ? 'Turn Live Translate Off' : 'Turn Live Translate On'}
+          aria-pressed={liveTranslateEnabled}
+        >
+          <Languages className="w-5 h-5" />
         </button>
 
         {/* Device Settings Modal Toggle */}

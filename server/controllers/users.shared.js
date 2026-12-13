@@ -17,6 +17,9 @@ export const DEFAULT_USER_SETTINGS = {
   chatSounds: true,
   theme: 'dark',
   twoFactorPrompt: false,
+  translationEnabled: false,
+  translationSourceLanguage: 'zh',
+  translationTargetLanguage: 'en',
 };
 
 // Sanitize search input to prevent Supabase PostgREST filter injection

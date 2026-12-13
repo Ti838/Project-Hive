@@ -17,6 +17,18 @@ import type {
 import { request } from './client';
 
 export const aiApi = {
+  translateVoice: (body: {
+    pcmBase64: string;
+    sourceLanguage: string;
+    targetLanguage: string;
+  }) =>
+    request<{
+      ok: boolean;
+      translation: string;
+      requestId: string | null;
+      provider: 'luna';
+    }>('/ai/translate-voice', { method: 'POST', body: JSON.stringify(body) }),
+
   execute: (body: {
     capability: HiveAICapabilityType;
     prompt?: string;

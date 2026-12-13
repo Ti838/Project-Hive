@@ -3,8 +3,34 @@
 import { isAIReady } from '../config/gemini.js';
 import { callAI, checkLimit } from './ai.providers.js';
 import { buildCapabilityPrompt, buildChatPrompt, generateIdeas } from './ai.capabilities.js';
+import { translateVoicePcm } from '../services/lunaTranslation.service.js';
 
 export { callAI };
+
+export async function translateVoiceMessage(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+
+    if (!checkLimit(`voice-translate-${userId}`, 30)) {
+      return res.status(429).json({ error: 'Voice translation limit reached. Try again later.' });
+    }
+
+    const { pcmBase64, sourceLanguage, targetLanguage } = req.body || {};
+    const result = await translateVoicePcm({
+      userId,
+      pcmBase64,
+      sourceLanguage,
+      targetLanguage,
+    });
+    return res.json({ ok: true, ...result, provider: 'luna' });
+  } catch (error) {
+    console.error('[Luna] Voice translation error:', error.message);
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : 'Luna voice translation failed. Please try again.',
+    });
+  }
+}
 
 export async function generateProjectIdeas(req, res) {
   try {

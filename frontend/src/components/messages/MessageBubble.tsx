@@ -2,13 +2,38 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Reply, Phone, Check, CheckCheck } from 'lucide-react';
+import { Reply, Phone, Check, CheckCheck, Languages, LoaderCircle, Volume2 } from 'lucide-react';
 import { cn, timeAgo, sanitizeAndDecodeText } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { UserProfileHoverCard } from '@/components/ui/UserProfileHoverCard';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { REACTION_EMOJIS, renderReplySnippet } from './messageUtils';
 import type { Message } from '@/types';
+import { api } from '@/lib/api';
+import { useAuthStore } from '@/lib/store';
+import { voiceEngine } from '@/lib/voiceEngine';
+import { audioBlobToPcm16Base64 } from '@/lib/audio';
+
+const SPEECH_LANGUAGES: Record<string, string> = {
+  ar: 'ar-SA',
+  de: 'de-DE',
+  en: 'en-US',
+  id: 'id-ID',
+  ms: 'ms-MY',
+  ru: 'ru-RU',
+  sw: 'sw-KE',
+  th: 'th-TH',
+  tr: 'tr-TR',
+  ur: 'ur-PK',
+  vi: 'vi-VN',
+  yue: 'zh-HK',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  ja: 'ja-JP',
+  ko: 'ko-KR',
+  pt: 'pt-BR',
+  zh: 'zh-CN',
+};
 
 export function MessageBubble({
   msg,
@@ -33,6 +58,15 @@ export function MessageBubble({
 }) {
   const replySnippet = renderReplySnippet(msg.reply_to_content);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [translation, setTranslation] = useState<{
+    text: string;
+    language: string;
+  } | null>(null);
+  const [translationError, setTranslationError] = useState<string | null>(null);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const translationEnabled = user?.settings?.translationEnabled === true;
+  const targetLanguage = user?.settings?.translationTargetLanguage || 'en';
 
   // Parse media or voice
   let mediaImgUrl: string | null = msg.media_url || null;
@@ -61,6 +95,39 @@ export function MessageBubble({
   // Delivery status evaluation
   const messageSeen = msg.status === 'seen' || isSeen || Boolean(peerId && msg.read_by?.includes(peerId));
   const messageDelivered = msg.status === 'delivered' || messageSeen || peerIsOnline;
+
+  const translateVoice = async () => {
+    if (!translationEnabled || isTranslating || !voiceAudioUrl) return;
+    setIsTranslating(true);
+    setTranslationError(null);
+    try {
+      const response = await fetch(voiceAudioUrl);
+      if (!response.ok) throw new Error('Could not load this voice note.');
+      const audioBlob = await response.blob();
+      if (!audioBlob.size || audioBlob.size > 12 * 1024 * 1024) {
+        throw new Error('Voice note is empty or too large to translate.');
+      }
+
+      const result = await api.ai.translateVoice({
+        pcmBase64: await audioBlobToPcm16Base64(audioBlob),
+        sourceLanguage: user?.settings?.translationSourceLanguage || 'zh',
+        targetLanguage,
+      });
+      if (!result.ok || !result.translation) {
+        throw new Error(result.error || 'Could not translate this voice note with Luna.');
+      }
+      setTranslation({
+        text: result.translation,
+        language: targetLanguage,
+      });
+    } catch (error) {
+      setTranslationError(error instanceof Error ? error.message : 'Could not translate this voice note.');
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  const translatedText = translation?.language === targetLanguage ? translation : null;
 
   // Group reactions
   const reactionsMap: Record<string, { count: number; reactedByMe: boolean }> = {};
@@ -196,6 +263,50 @@ export function MessageBubble({
             </p>
           )}
         </div>
+
+        {translationEnabled && voiceAudioUrl && (
+          <div className={cn('mt-1.5 space-y-1.5', isMine && 'text-right')}>
+            <div className={cn('flex gap-2', isMine && 'justify-end')}>
+              <button
+                type="button"
+                onClick={translateVoice}
+                disabled={isTranslating}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline disabled:opacity-60 cursor-pointer"
+              >
+                {isTranslating
+                  ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
+                  : <Languages className="w-3.5 h-3.5" />}
+                {isTranslating ? 'Translating with Luna…' : translatedText ? 'Translate again' : 'Translate voice note'}
+              </button>
+              {translatedText && (
+                <button
+                  type="button"
+                  onClick={() => voiceEngine.speak(translatedText.text, {
+                    language: SPEECH_LANGUAGES[targetLanguage] || targetLanguage,
+                  })}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                  title="Play translation aloud"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  Listen
+                </button>
+              )}
+            </div>
+            {translatedText && (
+              <div className={cn(
+                'rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-left text-xs space-y-1',
+                isMine && 'ml-auto'
+              )}>
+                <p className="text-foreground whitespace-pre-wrap break-words">
+                  <span className="font-semibold">Luna translation: </span>{translatedText.text}
+                </p>
+              </div>
+            )}
+            {translationError && (
+              <p role="status" className="text-[11px] text-rose-500">{translationError}</p>
+            )}
+          </div>
+        )}
 
         {/* Reactions Counter Badges */}
         {reactionList.length > 0 && (
