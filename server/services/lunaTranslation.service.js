@@ -10,7 +10,7 @@ export const LUNA_TARGET_LANGUAGES = new Set([
   'ar', 'sw', 'tr', 'ur', 'vi',
 ]);
 
-const DEFAULT_LUNA_WS_URL = 'wss://api.vuilabs.cn/v1/interpret/stream';
+const DEFAULT_LUNA_WS_URL = 'wss://api.vuilabs.ai/v1/interpret/stream';
 const MAX_FRAME_BYTES = 32000;
 const MAX_VOICE_NOTE_BYTES = 1_440_000;
 const MAX_CALL_STREAM_AUDIO_BYTES = 19_200_000;
