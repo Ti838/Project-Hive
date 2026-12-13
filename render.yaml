@@ -41,6 +41,8 @@ services:
         sync: false
       - key: LUNA_API_KEY
         sync: false
+      - key: LUNA_WS_URL
+        value: wss://api.vuilabs.cn/v1/interpret/stream
       - key: FRONTEND_URL
         value: https://projecthive-bd.vercel.app
       - key: FRONTEND_URL_PROD
