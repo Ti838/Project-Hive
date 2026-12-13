@@ -23,7 +23,7 @@ user research and must not be presented as measured results.
 | Realtime | Socket.IO |
 | Persistence | Supabase PostgreSQL |
 | Authentication | JWT and bcryptjs |
-| Optional integrations | LiveKit, SMTP email, and configured AI providers |
+| Optional integrations | LiveKit, SMTP email, configured AI providers, and VUI Labs voice translation |
 
 Version numbers come from the checked-in package manifests. Optional services
 need valid deployment configuration and were not all exercised in this
@@ -70,7 +70,7 @@ Check the current build output before using this inventory in a presentation.
 
 ## 5. Data and security boundaries
 
-- The checked-in schema defines 35 tables in `public` and enables RLS on each
+- The checked-in schema defines 36 tables in `public` and enables RLS on each
   table definition. This is a source-level invariant only; it does not prove
   deployed policy correctness or row isolation.
 - The backend uses a Supabase service-role client, which bypasses RLS.

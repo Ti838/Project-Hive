@@ -117,12 +117,14 @@ flowchart TD
         SupabaseDB["Supabase Managed PostgreSQL + S3 Storage"]
         LiveKitSFU["LiveKit Cloud Managed WebRTC SFU"]
         BrevoRelay["Brevo Transactional SMTP Relay"]
+        VUILabs["VUI Labs Live Interpretation"]
     end
 
     VercelEdge <-->|"HTTPS API & Dynamic Proxy"| RenderRuntime
     RenderRuntime <-->|"Supabase HTTPS API (@supabase/supabase-js)"| SupabaseDB
     RenderRuntime <-->|"LiveKit REST / Token Signing"| LiveKitSFU
     RenderRuntime -->|"Brevo API / SMTP"| BrevoRelay
+    RenderRuntime -.->|"WSS X-API-Key"| VUILabs
 ```
 
 ---
@@ -140,8 +142,20 @@ flowchart TD
    - Environment: `Node`
    - Build Command: `npm install`
    - Start Command: `node server.js`
-   - Health Check Path: `/api/health/ready`
+   - Health Check Path: `/health`
+   - Set `LUNA_API_KEY` in the Render Environment section, not in `render.yaml`.
+   - Set `LUNA_WS_URL=wss://api.vuilabs.ai/v1/interpret/stream`.
+   - Do not place the provider key in Vercel variables or frontend source.
 
 3. **CORS & Cookies:**
    - Ensure backend `CLIENT_URL` is set to the production frontend domain (e.g. `https://projecthive.app`).
+
+4. **VUI Labs voice translation:**
+   - Create a project key in the VUI Labs global developer portal.
+   - Enable Live Interpretation/API access for that project.
+   - Add the key to the backend environment as `LUNA_API_KEY`.
+   - Restart/redeploy the backend and verify `/health` plus the application logs.
+   - Test one supported voice-note translation using a supported source/target pair.
+   - Test live call captions separately; a 200 backend health response proves
+     liveness only, not provider authentication or quota.
 

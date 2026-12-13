@@ -129,6 +129,39 @@ Generates an ephemeral LiveKit SFU JWT (`ttl: "4h"`) after verifying squad/proje
 
 ## 4. HiveMind AI Endpoints (`/api/ai`)
 
+### `POST /api/ai/translate-voice`
+
+Translates an on-demand voice-note recording through the server-side VUI Labs
+session. This endpoint requires a valid JWT and requires the account's saved
+translation settings to be enabled.
+
+- **Headers:** `Authorization: Bearer <token>`
+- **Rate Limit:** 30 voice translation requests per user per check window
+- **Request Body:**
+  ```json
+  {
+    "pcmBase64": "<mono 16 kHz PCM16 base64>",
+    "sourceLanguage": "zh",
+    "targetLanguage": "en"
+  }
+  ```
+- **Success (`200`):**
+  ```json
+  {
+    "ok": true,
+    "translation": "Translated text",
+    "requestId": "provider-request-id",
+    "provider": "luna"
+  }
+  ```
+- **Important errors:** `403` when the setting or saved language pair differs,
+  `400` for unsupported or identical languages, `413` for audio over the 45-second
+  limit, `503` when `LUNA_API_KEY` is missing, and `502` for provider failures.
+
+The provider key is not accepted in request bodies and must remain in
+`LUNA_API_KEY` on the backend. A successful `/health` response does not verify
+that the provider key is valid.
+
 ### `POST /api/ai/chat` and `POST /api/ai/execute`
 Invokes the configured AI provider cascade via `server/controllers/ai.controller.js`.
 - **Headers:** `Authorization: Bearer <token>`

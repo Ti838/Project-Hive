@@ -76,6 +76,50 @@ Broadcast to `roomId` and dual-dispatched to `user_${recipientId}` (alongside `c
 
 ---
 
+## 3A. Opt-In Live Translation Events
+
+These events are available only after the authenticated user enables translation
+and saves a supported language pair in account settings. Each participant starts
+a separate backend-owned provider stream.
+
+```mermaid
+sequenceDiagram
+    participant UI as Call participant UI
+    participant Socket as Socket.IO backend
+    participant Luna as VUI Labs WSS
+
+    UI->>Socket: luna:stream:start { streamId, sourceLanguage, targetLanguage }
+    Socket->>Socket: Verify settings and language pair
+    Socket->>Luna: Connect with X-API-Key
+    Luna-->>Socket: Session started event
+    Socket-->>UI: luna:stream:ready { streamId }
+    loop Captured PCM16 frames
+        UI->>Socket: luna:stream:audio { streamId, audio }
+        Socket->>Luna: Binary PCM16 frame
+        Luna-->>Socket: translation text event
+        Socket-->>UI: luna:stream:caption { streamId, text, isFinal }
+    end
+    UI->>Socket: luna:stream:stop { streamId }
+    Socket->>Luna: finish action
+    Luna-->>Socket: completed event
+    Socket-->>UI: luna:stream:ended { streamId }
+```
+
+| Event | Direction | Payload / purpose |
+| :--- | :--- | :--- |
+| `luna:stream:start` | Client to server | Stream ID plus source and target language |
+| `luna:stream:ready` | Server to client | Provider session is ready |
+| `luna:stream:audio` | Client to server | Binary PCM16 frame |
+| `luna:stream:caption` | Server to client | Partial or final caption text |
+| `luna:stream:error` | Server to client | Validation, provider, or stream error |
+| `luna:stream:stop` | Client to server | Ends one stream or all stream sessions |
+| `luna:stream:ended` | Server to client | Provider completion acknowledged |
+
+The provider response is rendered as a local on-screen caption. It is not mixed
+into the LiveKit call track or broadcast to other participants.
+
+---
+
 ## 3. Squad Calling & SFU Signaling Events
 
 ### `call:initiate` (Client $\rightarrow$ Server)

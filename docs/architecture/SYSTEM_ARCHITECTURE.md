@@ -113,6 +113,12 @@ graph TD
 
     Backend_Gateway --> AIRouter
 
+    subgraph Translation_Provider ["Optional Voice Translation Provider"]
+        VUI["VUI Labs Live Interpretation"]
+    end
+
+    Backend_Gateway -.->|"WSS + X-API-Key"| VUI
+
     %% ─────────────────────────────────────────────────────────────
     %% NOTIFICATIONS & MESSAGING
     %% ─────────────────────────────────────────────────────────────
@@ -218,6 +224,55 @@ sequenceDiagram
         Note over ClientA: Audio and video continue streaming in background
     end
 ```
+
+## 4A. Opt-In Voice and Call Translation Pipeline
+
+Translation is disabled by default. The backend re-reads the authenticated
+user's saved settings and only opens a VUI Labs session after verifying the
+selected source and target languages.
+
+```mermaid
+flowchart TD
+    User["Authenticated user"]
+    Settings["Translation settings"]
+    Voice["Voice note or call microphone"]
+    Browser["Browser PCM16 conversion"]
+    Backend["Express / Socket.IO backend"]
+    Luna["VUI Labs WebSocket interpretation"]
+    Caption["Text translation / captions"]
+    TTS["Optional browser speech synthesis"]
+
+    User --> Settings
+    Voice --> Browser
+    Settings --> Backend
+    Browser -->|"JWT-authenticated HTTP or Socket.IO"| Backend
+    Backend -->|"X-API-Key over WSS"| Luna
+    Luna -->|"Translation events"| Backend
+    Backend -->|"Translation text"| Caption
+    Caption -->|"Voice-note result only"| TTS
+```
+
+### Voice-note flow
+
+1. The browser validates that a recording is no longer than 45 seconds.
+2. The browser decodes and downmixes the recording to mono 16 kHz PCM16.
+3. `POST /api/ai/translate-voice` sends the base64-encoded PCM payload.
+4. The backend verifies saved settings and streams binary frames to VUI Labs.
+5. The translated text is returned to the browser; browser text-to-speech is optional.
+
+### Live-call flow
+
+1. The user enables translation in account settings and starts **Live Translate**.
+2. `luna:stream:start` creates an authenticated backend-owned stream.
+3. The browser captures call audio and sends PCM16 frames through Socket.IO.
+4. VUI Labs returns caption events through the backend.
+5. Captions are rendered only for the local participant. The call's audio is not
+   replaced or rebroadcast in a translated language.
+
+The provider key never leaves the backend. Supported source and target pairs
+are allowlisted in server code and must differ. Call streams are capped by
+duration and frame limits, and provider availability or key validity is not
+proved by the `/health` endpoint.
 
 ---
 

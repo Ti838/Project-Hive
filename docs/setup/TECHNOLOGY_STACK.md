@@ -15,6 +15,7 @@ flowchart LR
     Video["LiveKit"]
     AI["Configured AI provider(s)"]
     Mail["Configured SMTP provider"]
+    Luna["VUI Labs live interpretation"]
 
     Browser --> Web
     Web -->|HTTP / Socket.IO| API
@@ -22,6 +23,7 @@ flowchart LR
     Browser <-->|WebRTC| Video
     API --> AI
     API --> Mail
+    API -.-> Luna
 ```
 
 The browser application and API are separate runtime projects. Their local
@@ -115,6 +117,7 @@ documentation, and logs. At minimum, deployments may require:
 - AI provider credentials
 - SMTP credentials
 - LiveKit server URL and API credentials
+- `LUNA_API_KEY` and optional `LUNA_WS_URL` for voice/call translation
 - Frontend API origin and any public provider configuration
 
 Use the variable names expected by the code and validate configuration at
@@ -125,7 +128,7 @@ placeholder values in a live deployment.
 
 ## Database and security notes
 
-The repository schema defines 35 public tables and enables RLS on each table
+The repository schema defines 36 public tables and enables RLS on each table
 definition. This source-level check is not proof of deployed policy correctness
 or data isolation. Backend service-role access bypasses RLS, so authorization
 must also be enforced in server routes and controllers.

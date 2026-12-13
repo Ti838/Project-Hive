@@ -22,6 +22,7 @@
   <a href="https://socket.io"><img src="https://img.shields.io/badge/Realtime-Socket.IO%204.x-010101?style=for-the-badge&logo=socketdotio" alt="Socket.IO" /></a>
   <a href="https://livekit.io"><img src="https://img.shields.io/badge/SFU%20Calling-LiveKit%20Cloud-2088FF?style=for-the-badge&logo=webrtc" alt="LiveKit Cloud SFU" /></a>
   <a href="https://groq.com"><img src="https://img.shields.io/badge/AI%20Engine-Groq%20%2B%20Gemini-F55036?style=for-the-badge&logo=openai" alt="Cascading AI" /></a>
+    <a href="https://www.vuilabs.ai/"><img src="https://img.shields.io/badge/Voice%20Translation-VUI%20Labs-7C3AED?style=for-the-badge" alt="VUI Labs Translation" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License" /></a>
 </p>
 
@@ -32,7 +33,7 @@
 2. [Executive Overview](#-executive-overview)
 3. [Deployment Targets & Observed Availability](#-deployment-targets--observed-availability)
 4. [Master System Architecture](#-master-system-architecture)
-5. [Database Entity-Relationship Architecture (35 Schema Tables)](#database-entity-relationship-architecture-35-schema-tables)
+5. [Database Entity-Relationship Architecture (36 Schema Tables)](#database-entity-relationship-architecture-36-schema-tables)
 6. [Security and Row-Level Security (RLS) Status](#security-and-row-level-security-rls-status)
 7. [LiveKit WebRTC Call State Machine](#-livekit-webrtc-call-state-machine)
 8. [Cascading Multimodal AI Engine](#-cascading-multimodal-ai-engine)
@@ -79,15 +80,16 @@ claimed as operational.
 
 ## 🌐 Deployment Targets & Observed Availability
 
-| Tier | Component | Environment | Endpoint | Observed status (2026-12-06) |
+| Tier | Component | Environment | Endpoint | Observed status (2026-12-13) |
 |:---|:---|:---|:---|:---:|
 | 🌐 **Client** | Next.js 16 App Router | Vercel Edge | [projecthive-bd.vercel.app](https://projecthive-bd.vercel.app) | Homepage returned HTTP 200 |
 | 👑 **Admin** | Super Admin Command Center | Vercel Edge | [projecthive-bd.vercel.app/admin/login](https://projecthive-bd.vercel.app/admin/login) | Not independently probed |
-| ⚙️ **API Gateway** | Express 4 REST Engine | Render.com | [projecthive-backend.onrender.com/api](https://projecthive-backend.onrender.com/api) | No response within 15 seconds |
-| 🔌 **WebSocket** | Socket.IO Event Hub | Render.com | `wss://projecthive-backend.onrender.com` | Not tested; backend HTTP probe timed out |
+| ⚙️ **API Gateway** | Express 4 REST Engine | Render.com | [projecthive-backend.onrender.com](https://projecthive-backend.onrender.com) | `/health` returned HTTP 200 |
+| 🔌 **WebSocket** | Socket.IO Event Hub | Render.com | `wss://projecthive-backend.onrender.com` | Live deployment available; end-to-end user audio test not yet supplied |
 | 🗄️ **Database** | Supabase PostgreSQL | Supabase | Configured through environment | Service health and region not verified |
 | 🎙️ **Media SFU** | LiveKit integration | External provider | Configured through environment | Not tested |
 | 📧 **Mail Relay** | Transactional SMTP | External provider | `smtp-relay.brevo.com:587` | Not tested |
+| 🎙️ **Voice Translation** | VUI Labs live interpretation | External provider | `wss://api.vuilabs.ai/v1/interpret/stream` | Backend configured; provider key validity requires a real translation |
 
 These are single probes from the current environment, not continuous monitoring. A timeout does not by itself prove a service outage; verify provider dashboards and logs before making an operational claim.
 
@@ -132,6 +134,7 @@ graph TD
         GeminiTier["Tier 2: Google Gemini 2.5 Flash (Vision & Text)"]
         OpenRouterTier["Tier 3: OpenRouter Free Failover Pool"]
         WebSpeechTier["Tier 4: Browser Web Speech API (Client STT/TTS)"]
+        VUILabs["VUI Labs Live Interpretation"]
     end
 
     %% Persistence & Media
@@ -167,6 +170,7 @@ graph TD
     LiveKitWidget <-->|WebRTC Media Tracks| LiveKitCloud
 
     ExpressRouter --> GroqTier
+    ExpressRouter -.->|WSS, X-API-Key| VUILabs
     GroqTier -.->|Failover on 429| GeminiTier
     GeminiTier -.->|Failover on 503| OpenRouterTier
     HiveAICopilot <--> WebSpeechTier
@@ -174,15 +178,15 @@ graph TD
 
 ---
 
-## Database Entity-Relationship Architecture (35 Schema Tables)
+## Database Entity-Relationship Architecture (36 Schema Tables)
 
-The repository schema defines 35 public tables. See the [database schema and RLS status](./docs/architecture/DATA_MODELS_AND_ERD.md) for the table inventory, selected foreign keys, and limitations. The SQL source is [`server/database/schema.sql`](./server/database/schema.sql); production database state has not been independently verified.
+The repository schema defines 36 public tables. See the [database schema and RLS status](./docs/architecture/DATA_MODELS_AND_ERD.md) for the table inventory, selected foreign keys, and limitations. The SQL source is [`server/database/schema.sql`](./server/database/schema.sql); production database state has not been independently verified.
 
 ---
 
 ## Security and Row-Level Security (RLS) Status
 
-The schema enables RLS on all 35 public table definitions, and a backend unit test checks this source-level invariant. Policy semantics and deployed grants are not independently verified. The backend uses a Supabase service-role client, which bypasses RLS, so server-side authentication and ownership checks remain essential. Do not treat RLS activation alone as proof of row isolation or compliance.
+The schema enables RLS on all 36 public table definitions, and a backend unit test checks this source-level invariant. Policy semantics and deployed grants are not independently verified. The backend uses a Supabase service-role client, which bypasses RLS, so server-side authentication and ownership checks remain essential. Do not treat RLS activation alone as proof of row isolation or compliance.
 
 ```mermaid
 flowchart LR
@@ -414,7 +418,7 @@ NEXT_PUBLIC_LIVEKIT_URL=wss://your-livekit-project.livekit.cloud
 1. Open the **[Supabase Dashboard](https://supabase.com/dashboard)** $\rightarrow$ **SQL Editor**.
 2. Review [`server/database/schema.sql`](./server/database/schema.sql).
 3. Apply it only to a new, dedicated test database first and verify the resulting schema and policies.
-4. The file defines 35 public tables and enables RLS for each. It does not create an administrator account; register using the address configured in `ADMIN_EMAIL` to create the account that the admin authorization middleware verifies. Do not run the schema wholesale against an existing or production database; use reviewed migrations.
+4. The file defines 36 public tables and enables RLS for each. It does not create an administrator account; register using the address configured in `ADMIN_EMAIL` to create the account that the admin authorization middleware verifies. Do not run the schema wholesale against an existing or production database; use reviewed migrations.
 
 ### 4. Start Development Servers
 
