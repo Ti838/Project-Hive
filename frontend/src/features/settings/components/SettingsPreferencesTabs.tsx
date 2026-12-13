@@ -3,7 +3,7 @@
 // Settings tabs for notification preferences, appearance/theme, and help/support shortcuts.
 
 import Link from 'next/link';
-import { Moon, Sun, Monitor, GitBranch } from 'lucide-react';
+import { Moon, Sun, Monitor, GitBranch, Languages } from 'lucide-react';
 import { HiveAIIcon } from '@/components/ai/HiveAIIcon';
 import { BRAND_CONFIG } from '@/lib/brandConfig';
 import { cn } from '@/lib/utils';
@@ -50,6 +50,111 @@ export function SettingsAiTab({
           <span>Status: <strong className={hiveAiEnabled ? 'text-green-500' : 'text-muted-foreground'}>{hiveAiEnabled ? 'Active & Ready' : 'Disabled'}</strong></span>
           <span>Shortcut: <kbd className="px-1.5 py-0.5 bg-muted rounded border border-border font-mono text-[10px]">Ctrl + J</kbd></span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const LUNA_SOURCE_LANGUAGES = [
+  { code: 'zh', name: 'Chinese (Mandarin)' },
+  { code: 'en', name: 'English' },
+  { code: 'ja', name: 'Japanese' },
+  { code: 'ko', name: 'Korean' },
+  { code: 'pt', name: 'Portuguese' },
+  { code: 'de', name: 'German' },
+  { code: 'fr', name: 'French' },
+  { code: 'ru', name: 'Russian' },
+  { code: 'es', name: 'Spanish' },
+  { code: 'it', name: 'Italian' },
+  { code: 'ms', name: 'Malay' },
+  { code: 'yue', name: 'Cantonese' },
+  { code: 'id', name: 'Indonesian' },
+  { code: 'th', name: 'Thai' },
+];
+
+const LUNA_TARGET_LANGUAGES = [
+  ...LUNA_SOURCE_LANGUAGES,
+  { code: 'ar', name: 'Arabic' },
+  { code: 'vi', name: 'Vietnamese' },
+  { code: 'ur', name: 'Urdu' },
+  { code: 'tr', name: 'Turkish' },
+  { code: 'sw', name: 'Swahili' },
+];
+
+export function SettingsTranslationTab({
+  enabled,
+  sourceLanguage,
+  targetLanguage,
+  onToggle,
+  onSourceLanguageChange,
+  onTargetLanguageChange,
+}: {
+  enabled: boolean;
+  sourceLanguage: string;
+  targetLanguage: string;
+  onToggle: (enabled: boolean) => void;
+  onSourceLanguageChange: (language: string) => void;
+  onTargetLanguageChange: (language: string) => void;
+}) {
+  return (
+    <div className="bg-card border border-border/60 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-2xl bg-sky-500/10 border border-sky-500/25 text-sky-500 flex items-center justify-center">
+          <Languages className="w-5 h-5" />
+        </div>
+        <div>
+          <h2 className="font-bold text-base tracking-tight">Translation Preferences</h2>
+          <p className="text-xs text-muted-foreground">Enable Luna on-demand translation for voice notes and calls.</p>
+        </div>
+      </div>
+
+      <div className="p-4 bg-muted/40 border border-border/60 rounded-2xl space-y-5">
+        <label className="flex items-start justify-between gap-4 cursor-pointer">
+          <div className="space-y-1">
+            <span className="font-semibold text-sm block text-foreground">Enable translation tools</span>
+            <span className="text-xs text-muted-foreground block leading-relaxed">
+              Audio is sent to Luna only after you press a voice-note Translate button or enable Live Translate during a call.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(event) => onToggle(event.target.checked)}
+            className="w-5 h-5 accent-sky-500 rounded cursor-pointer mt-1 shrink-0"
+          />
+        </label>
+
+        <label className="block space-y-2">
+          <span className="font-semibold text-sm block text-foreground">Voice-note and call source language</span>
+          <select
+            value={LUNA_SOURCE_LANGUAGES.some((language) => language.code === sourceLanguage) ? sourceLanguage : 'zh'}
+            onChange={(event) => onSourceLanguageChange(event.target.value)}
+            disabled={!enabled}
+            className="w-full sm:max-w-xs h-10 px-3 rounded-xl bg-background border border-border text-sm disabled:opacity-50"
+          >
+            {LUNA_SOURCE_LANGUAGES.map((language) => (
+              <option key={language.code} value={language.code} disabled={language.code === targetLanguage}>{language.name}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block space-y-2">
+          <span className="font-semibold text-sm block text-foreground">Translate into</span>
+          <select
+            value={LUNA_TARGET_LANGUAGES.some((language) => language.code === targetLanguage) ? targetLanguage : 'en'}
+            onChange={(event) => onTargetLanguageChange(event.target.value)}
+            disabled={!enabled}
+            className="w-full sm:max-w-xs h-10 px-3 rounded-xl bg-background border border-border text-sm disabled:opacity-50"
+          >
+            {LUNA_TARGET_LANGUAGES.map((language) => (
+              <option key={language.code} value={language.code} disabled={language.code === sourceLanguage}>{language.name}</option>
+            ))}
+          </select>
+        </label>
+
+        <p className="text-[11px] leading-relaxed text-muted-foreground border-t border-border/50 pt-3">
+          Luna currently does not support Bengali input or output. Voice-note audio is processed only after your button press; call audio only while Live Translate is on.
+        </p>
       </div>
     </div>
   );

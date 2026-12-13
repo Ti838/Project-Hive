@@ -99,6 +99,9 @@ export interface UserSettings {
   twoFactorPrompt?: boolean;
   directMessageAlerts?: boolean;
   mentionPings?: boolean;
+  translationEnabled?: boolean;
+  translationSourceLanguage?: string;
+  translationTargetLanguage?: string;
   [key: string]: any;
 }
 

@@ -161,6 +161,7 @@ class VoiceEngine {
       rate?: number;
       pitch?: number;
       voiceName?: string;
+      language?: string;
     }
   ): void {
     if (!this.isTTSSupported()) {
@@ -176,17 +177,21 @@ class VoiceEngine {
     const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.rate = options?.rate ?? 1.05;
     utterance.pitch = options?.pitch ?? 1.0;
-    utterance.lang = 'en-US';
+    utterance.lang = options?.language || 'en-US';
 
     // Pick natural voice if available
     const voices = window.speechSynthesis.getVoices();
     if (voices.length > 0) {
+      const languagePrefix = utterance.lang.split('-')[0].toLowerCase();
       const preferred = voices.find(
         (v) =>
-          v.lang.startsWith('en') &&
+          v.lang.toLowerCase().startsWith(languagePrefix) &&
           (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Daniel'))
       );
-      if (preferred) utterance.voice = preferred;
+      const matchingVoice = preferred || voices.find((voice) =>
+        voice.lang.toLowerCase().startsWith(languagePrefix)
+      );
+      if (matchingVoice) utterance.voice = matchingVoice;
     }
 
     utterance.onstart = () => options?.onStart?.();

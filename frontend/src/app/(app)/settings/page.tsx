@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Settings, Shield, Bell, Moon, Globe, User as UserIcon,
+  Settings, Shield, Bell, Moon, Globe, Languages, User as UserIcon,
   Link2, CheckCircle2, Laptop,
 } from 'lucide-react';
 import { useAuthStore, useUIStore } from '@/lib/store';
@@ -21,9 +21,10 @@ import {
   SettingsAiTab,
   SettingsAppearanceTab,
   SettingsConnectedTab,
+  SettingsTranslationTab,
 } from '@/features/settings/components/SettingsPreferencesTabs';
 
-type SettingsTab = 'profile' | 'privacy' | 'security' | 'sessions' | 'ai' | 'notifications' | 'appearance' | 'connected';
+type SettingsTab = 'profile' | 'privacy' | 'security' | 'sessions' | 'ai' | 'translation' | 'notifications' | 'appearance' | 'connected';
 
 export default function SettingsPage() {
   const { user, updateUser } = useAuthStore();
@@ -272,6 +273,7 @@ export default function SettingsPage() {
           { id: 'security', label: 'Password & Auth', icon: Shield },
           { id: 'sessions', label: 'Active Devices', icon: Laptop },
           { id: 'ai', label: 'Hive AI', isAi: true },
+          { id: 'translation', label: 'Translation', icon: Languages },
           { id: 'notifications', label: 'Notifications', icon: Bell },
           { id: 'appearance', label: 'Appearance', icon: Moon },
           { id: 'connected', label: 'Integrations', icon: Link2 },
@@ -369,6 +371,17 @@ export default function SettingsPage() {
 
       {activeTab === 'ai' && (
         <SettingsAiTab hiveAiEnabled={hiveAiEnabled} setHiveAiEnabled={setHiveAiEnabled} />
+      )}
+
+      {activeTab === 'translation' && (
+        <SettingsTranslationTab
+          enabled={user?.settings?.translationEnabled === true}
+          sourceLanguage={user?.settings?.translationSourceLanguage || 'zh'}
+          targetLanguage={user?.settings?.translationTargetLanguage || 'en'}
+          onToggle={(enabled) => handleUpdateSetting('translationEnabled', enabled)}
+          onSourceLanguageChange={(language) => handleUpdateSetting('translationSourceLanguage', language)}
+          onTargetLanguageChange={(language) => handleUpdateSetting('translationTargetLanguage', language)}
+        />
       )}
 
       {activeTab === 'notifications' && (

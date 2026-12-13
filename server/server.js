@@ -11,6 +11,12 @@ import { socketAuthMiddleware } from './middleware/socketAuth.js';
 import { supabaseAdmin } from './config/supabase.js';
 import { shutdownManager } from './utils/shutdownManager.js';
 import {
+  closeLunaCallStreams,
+  sendLunaCallAudio,
+  startLunaCallStream,
+  stopLunaCallStream,
+} from './services/lunaTranslation.service.js';
+import {
   setIo,
   registerUserSocket,
   unregisterUserSocket,
@@ -169,6 +175,15 @@ async function startServer() {
       socket.on('message:read',  (data) => handleMessageRead(socket, io, data));
       socket.on('message:ack_delivered', (data) => handleMessageDelivered(socket, io, data));
       socket.on('message:delivered',     (data) => handleMessageDelivered(socket, io, data));
+
+      // On-demand Luna interpretation streams for opted-in call participants.
+      socket.on('luna:stream:start', (data) => {
+        startLunaCallStream(socket, data).catch((error) => {
+          console.error('[Luna] Could not start call stream:', error.message);
+        });
+      });
+      socket.on('luna:stream:audio', (data) => sendLunaCallAudio(socket, data));
+      socket.on('luna:stream:stop', (data) => stopLunaCallStream(socket, data));
       
       // Video Call Events
       socket.on('call:initiate', (data) => handleCallInitiate(socket, data));
@@ -186,6 +201,7 @@ async function startServer() {
       });
 
       socket.on('disconnect', (reason) => {
+        closeLunaCallStreams(socket);
         handleLeaveRoom(socket);
         unregisterUserSocket(socket);
         console.log('[ProjectHive] 🔌 User disconnected:', socket.userId, '| Reason:', reason);

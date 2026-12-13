@@ -6,6 +6,7 @@ const router = express.Router();
 
 // ── Centralized Hive AI Capability Execution (All 11 modes) ─────────────────
 router.post('/execute', authMiddleware, aiController.executeHiveAICapability);
+router.post('/translate-voice', authMiddleware, aiController.translateVoiceMessage);
 
 // ── Chat (free-form Q&A) ─────────────────────────────────────────────────────
 router.post('/chat', authMiddleware, aiController.chatWithAI);
