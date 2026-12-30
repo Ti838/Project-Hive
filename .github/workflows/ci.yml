@@ -58,3 +58,34 @@ jobs:
         run: npm run lint
       - name: Unit tests
         run: npm test
+
+  backend-integration:
+    name: Backend integration (local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: server
+        run: npm ci
+      - name: Install frontend socket.io-client dependency
+        working-directory: frontend
+        run: npm ci
+      - name: Install PostgREST v12.2.12
+        run: |
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v12.2.12/postgrest-v12.2.12-linux-static-x64.tar.xz -o /tmp/postgrest.tar.xz
+          mkdir -p /tmp/postgrest
+          tar -xJf /tmp/postgrest.tar.xz -C /tmp/postgrest
+          echo "POSTGREST_BIN=/tmp/postgrest/postgrest" >> "$GITHUB_ENV"
+      - name: Run migration and platform integration tests
+        working-directory: server
+        run: npm run test:integration:local

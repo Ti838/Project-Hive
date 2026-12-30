@@ -43,6 +43,7 @@ interface AuthPortalProps {
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid university or personal email'),
   password: z.string().min(1, 'Password is required'),
+  remember: z.boolean().optional(),
 });
 
 const registerSchema = z
@@ -50,7 +51,10 @@ const registerSchema = z
     first_name: z.string().min(2, 'First name must be at least 2 characters'),
     last_name: z.string().min(2, 'Last name must be at least 2 characters'),
     email: z.string().email('Please enter a valid university or personal email'),
+    country: z.string().min(2, 'Country is required'),
     university: z.string().min(2, 'University or institution name is required'),
+    department: z.string().min(2, 'Department or major is required'),
+    academic_level: z.string().min(2, 'Academic level is required'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
     confirm_password: z.string(),
     accept_terms: z.boolean().refine((val) => val === true, {
@@ -124,6 +128,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [serverError, setServerError] = useState('');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [providers, setProviders] = useState<{ google: boolean; github: boolean }>({ google: false, github: false });
 
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
@@ -149,6 +154,12 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
       router.replace('/dashboard');
     }
   }, [isAuthenticated, isLoading, user, router]);
+
+  useEffect(() => {
+    api.auth.providers().then((res) => {
+      if (res?.ok && res.providers) setProviders(res.providers);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -188,13 +199,17 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
 
   const loginForm = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
+    defaultValues: { remember: true },
   });
 
   const registerForm = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       accept_terms: false,
+      country: '',
       university: '',
+      department: '',
+      academic_level: 'Undergraduate',
     },
   });
 
@@ -218,11 +233,11 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
     return score;
   }, [regPasswordVal]);
 
-  const handleGoogleAuth = async () => {
+  const handleOAuth = async (provider: 'google' | 'github') => {
     try {
       setServerError('');
       setIsGoogleLoading(true);
-      const res = await api.auth.googleInitiate();
+      const res = await api.auth.oauthInitiate(provider);
       if (res.ok && res.url) {
         window.location.href = res.url;
       } else {
@@ -256,7 +271,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
     setRequiresVerification(false);
     setResendMsg('');
     const deviceMeta = await getExactDeviceDetails();
-    const res = await api.auth.login(data.email, data.password, deviceMeta);
+    const res = await api.auth.login(data.email, data.password, deviceMeta, data.remember !== false);
     if (!res.ok || res.error) {
       if (res.requiresVerification || (res.error && res.error.toLowerCase().includes('verify your email'))) {
         setRequiresVerification(true);
@@ -284,7 +299,10 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
         first_name: data.first_name,
         last_name: data.last_name,
         email: data.email,
+        country: data.country,
         university: data.university,
+        department: data.department,
+        academicLevel: data.academic_level,
         password: data.password,
         termsAccepted: true,
       });
@@ -457,26 +475,40 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={handleGoogleAuth}
-                        disabled={isGoogleLoading}
-                        className="w-full h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-2.5 cursor-pointer disabled:opacity-60"
-                      >
-                        {isGoogleLoading ? (
-                          <span className="w-4 h-4 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <GoogleIcon />
-                        )}
-                        <span>Continue with Google Workspace</span>
-                      </button>
+                      {(providers.google || providers.github) && (
+                        <>
+                          <div className="flex flex-col sm:flex-row gap-2 mb-2.5">
+                            {providers.google && (
+                              <button
+                                type="button"
+                                onClick={() => handleOAuth('google')}
+                                disabled={isGoogleLoading}
+                                className="flex-1 h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60"
+                              >
+                                <GoogleIcon />
+                                <span>Google</span>
+                              </button>
+                            )}
+                            {providers.github && (
+                              <button
+                                type="button"
+                                onClick={() => handleOAuth('github')}
+                                disabled={isGoogleLoading}
+                                className="flex-1 h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60"
+                              >
+                                <span>GitHub</span>
+                              </button>
+                            )}
+                          </div>
 
-                      <div className="relative flex items-center justify-center mb-2.5">
-                        <div className="w-full border-t border-border" />
-                        <span className="absolute px-3 bg-card text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
-                          or sign in with email
-                        </span>
-                      </div>
+                          <div className="relative flex items-center justify-center mb-2.5">
+                            <div className="w-full border-t border-border" />
+                            <span className="absolute px-3 bg-card text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                              or sign in with email
+                            </span>
+                          </div>
+                        </>
+                      )}
 
                       {serverError && (
                         <div className="mb-3 p-3 rounded-xl bg-destructive/10 border border-destructive/30 flex items-start gap-2 text-xs text-destructive">
@@ -562,6 +594,11 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                             <p className="mt-0.5 text-xs text-destructive">{loginForm.formState.errors.password.message}</p>
                           )}
                         </div>
+
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                          <input type="checkbox" {...loginForm.register('remember')} className="rounded border-input text-primary focus:ring-primary/20" />
+                          <span>Remember me on this device</span>
+                        </label>
 
                         <button
                           type="submit"

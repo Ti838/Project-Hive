@@ -1,14 +1,15 @@
-{
+﻿{
   "name": "projecthive-backend",
   "version": "2.0.0",
-  "description": "ProjectHive Backend — Supabase + Socket.IO + Resend + Cloudflare Turnstile",
+  "description": "ProjectHive Backend â€” Supabase + Socket.IO + Resend + Cloudflare Turnstile",
   "main": "server.js",
   "type": "module",
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test",
+    "test": "node --test test/unit/*.test.js",
     "test:integration": "node --test integration/security-suite.js",
+    "test:integration:local": "node --test integration/migration.test.js integration/platform.test.js",
     "lint": "eslint ."
   },
   "keywords": [
