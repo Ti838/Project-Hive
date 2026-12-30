@@ -1,9 +1,10 @@
-// Disposable local Supabase-compatible stack: embedded PostgreSQL + the real PostgREST
+﻿// Disposable local Supabase-compatible stack: embedded PostgreSQL + the real PostgREST
 // binary + an in-memory Storage/Auth shim. Used by integration tests and local demos.
 // Never point this at a shared database; it always creates and deletes its own.
 
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -13,7 +14,7 @@ import jwt from 'jsonwebtoken';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DB_DIR = path.resolve(HERE, '../../database');
-const JWT_SECRET = 'local-stack-postgrest-secret-not-for-production-use';
+const JWT_SECRET = crypto.randomBytes(32).toString('hex');
 
 export const MIGRATIONS = ['20261227_platform_completion.sql'];
 
