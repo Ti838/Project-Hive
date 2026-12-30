@@ -159,3 +159,22 @@ flowchart TD
    - Test live call captions separately; a 200 backend health response proves
      liveness only, not provider authentication or quota.
 
+
+## Platform Completion Migration, Backup, Rollback & Deploy Order
+
+Deploy strictly in this order when releasing the platform completion update:
+
+1. **Database Backup**: Take a full snapshot/backup of Supabase PostgreSQL (`pg_dump` or Supabase Dashboard backup) before applying any schema changes.
+2. **Apply Migration**: Run `server/database/migrations/20261227_platform_completion.sql` against the target database. It is additive and idempotent (re-running is safe; legacy rows are preserved; RLS and `service_role`-only grants are enforced).
+3. **Deploy Backend (`server/`)**: Ensure `RATE_LIMIT_MAX_REQUESTS=1500`, `TRUST_PROXY_HOPS`, `CORS_PREVIEW_PATTERN`, `AI_DAILY_QUOTA`, `GEMINI_MODELS`, `AI_COMPATIBLE_*`, `GITHUB_WEBHOOK_SECRET`, and your email/AI/LiveKit/OAuth secrets are configured. Verify `/api/health/ready`.
+4. **Deploy Frontend (`frontend/`) immediately after**: Keep frontend and backend aligned so registration (`termsAccepted`, `country`, `university`, `department`, `academicLevel`), `/auth/refresh` rotation, password-confirmed account deletion, and RBAC admin menus match the backend contracts.
+
+### Rollback Procedure
+- **Frontend / Backend**: Roll back to the previous Vercel/Render deployment. Because the migration is additive and preserves legacy columns, older code continues to function safely.
+- **Database**: Prefer forward fixes. For university imports, use `POST /api/universities/admin/imports/:importId/rollback` (removes only unused/unverified imported rows). Only restore the pre-migration backup snapshot if a catastrophic issue requires reverting data.
+
+### Local Verification Commands
+- Unit tests (no database required): `cd server && npm test`
+- Integration tests (local embedded Postgres + PostgREST v12.2.12): `cd server && POSTGREST_BIN=<path> npm run test:integration:local`
+- Backend lint: `cd server && npm run lint`
+- Frontend typecheck & build: `cd frontend && npx tsc --noEmit && npm run build`

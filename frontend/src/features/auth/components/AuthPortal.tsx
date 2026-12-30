@@ -638,7 +638,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
 
                       <button
                         type="button"
-                        onClick={handleGoogleAuth}
+                        onClick={() => handleOAuth('google')}
                         disabled={isGoogleLoading}
                         className="w-full h-8.5 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-2 cursor-pointer disabled:opacity-60"
                       >
