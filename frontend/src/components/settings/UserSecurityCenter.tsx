@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import {
@@ -30,7 +30,7 @@ interface UserSecurityCenterProps {
   onRevokeOtherSessions: () => void;
   onExportData: () => void;
   exporting: boolean;
-  onDeleteAccount: () => void;
+  onDeleteAccount: (password: string) => Promise<string | null> | void;
 }
 
 export function UserSecurityCenter({
@@ -57,11 +57,9 @@ export function UserSecurityCenter({
   const [resendingEmail, setResendingEmail] = useState(false);
   const [resendStatus, setResendStatus] = useState<string | null>(null);
 
-  // MFA simulation modal
-  const [showMfaModal, setShowMfaModal] = useState(false);
-  const [mfaCode, setMfaCode] = useState('');
-  const [mfaEnabled, setMfaEnabled] = useState(false);
-
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   // Account deletion dialog
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -135,7 +133,7 @@ export function UserSecurityCenter({
 
   return (
     <div className="space-y-6">
-      {/* ─── 1. Account Protection Header Card ────────────────────────── */}
+      {/* â”€â”€â”€ 1. Account Protection Header Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/50 pb-5">
           <div>
@@ -189,25 +187,18 @@ export function UserSecurityCenter({
             )}
           </div>
 
-          {/* MFA / Two-Factor Authentication */}
+          {/* Password Policy */}
           <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-2">
             <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground flex items-center justify-between">
-              <span>Two-Factor Auth (TOTP)</span>
+              <span>Account Protection</span>
               <KeyRound className="w-4 h-4 text-primary" />
             </div>
             <div className="font-bold text-sm text-foreground">
-              {mfaEnabled ? 'Authenticator Enabled' : 'Not Configured'}
+              Password &amp; Session Guard
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Protects against credential stuffing and session theft.
+              Rotating hashed refresh tokens and live session checks protect your account.
             </p>
-            <button
-              type="button"
-              onClick={() => setShowMfaModal(true)}
-              className="mt-2 w-full py-1.5 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold transition-colors"
-            >
-              {mfaEnabled ? 'Manage Authenticator' : 'Setup Authenticator'}
-            </button>
           </div>
 
           {/* Active Sessions Count */}
@@ -235,7 +226,7 @@ export function UserSecurityCenter({
         </div>
       </div>
 
-      {/* ─── 2. Password Hardening & Change ────────────────────────────── */}
+      {/* â”€â”€â”€ 2. Password Hardening & Change â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xs">
         <div className="flex items-center justify-between border-b border-border/50 pb-4">
           <div className="flex items-center gap-2">
@@ -253,7 +244,7 @@ export function UserSecurityCenter({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="••••••••••••"
+              placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
               className="w-full h-10 px-3.5 bg-muted/50 rounded-xl text-sm border border-transparent focus:border-primary focus:outline-none transition-colors"
             />
           </div>
@@ -331,7 +322,7 @@ export function UserSecurityCenter({
         </form>
       </div>
 
-      {/* ─── 3. Active Devices & Sessions ──────────────────────────────── */}
+      {/* â”€â”€â”€ 3. Active Devices & Sessions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/50 pb-4">
           <div>
@@ -399,9 +390,9 @@ export function UserSecurityCenter({
 
                   <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground font-mono">
                     <span>IP: {sess.ip_address}</span>
-                    <span>•</span>
+                    <span>â€¢</span>
                     <span>{sess.city || 'Campus'}, {sess.country || 'BD'}</span>
-                    <span>•</span>
+                    <span>â€¢</span>
                     <span>Active: {new Date(sess.last_active_at || sess.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
                 </div>
@@ -421,7 +412,7 @@ export function UserSecurityCenter({
         </div>
       </div>
 
-      {/* ─── 4. Data Privacy & Account Deletion ────────────────────────── */}
+      {/* â”€â”€â”€ 4. Data Privacy & Account Deletion â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
         <h3 className="text-base font-semibold text-foreground flex items-center gap-2 border-b border-border/50 pb-4">
           <Globe className="w-4 h-4 text-primary" /> Data Governance & Account Rights
@@ -468,22 +459,33 @@ export function UserSecurityCenter({
       </div>
 
       <SecurityModals
-        showMfaModal={showMfaModal}
-        setShowMfaModal={setShowMfaModal}
-        mfaCode={mfaCode}
-        setMfaCode={setMfaCode}
-        onEnableMfa={() => {
-          if (mfaCode.length === 6) {
-            setMfaEnabled(true);
-            setShowMfaModal(false);
-            setMfaCode('');
+        showDeleteModal={showDeleteModal}
+        setShowDeleteModal={(open) => {
+          setShowDeleteModal(open);
+          if (!open) {
+            setDeleteError(null);
+            setDeletePassword('');
+            setDeleteConfirmText('');
           }
         }}
-        showDeleteModal={showDeleteModal}
-        setShowDeleteModal={setShowDeleteModal}
         deleteConfirmText={deleteConfirmText}
         setDeleteConfirmText={setDeleteConfirmText}
-        onConfirmDelete={onDeleteAccount}
+        deletePassword={deletePassword}
+        setDeletePassword={setDeletePassword}
+        requiresPassword={(user?.auth_provider || 'local') === 'local'}
+        deleteError={deleteError}
+        deleting={deleting}
+        onConfirmDelete={async () => {
+          setDeleteError(null);
+          setDeleting(true);
+          try {
+            const err = await onDeleteAccount(deletePassword);
+            if (err) setDeleteError(err);
+            else setShowDeleteModal(false);
+          } finally {
+            setDeleting(false);
+          }
+        }}
       />
     </div>
   );

@@ -1,5 +1,5 @@
-'use client';
-// ─── Create Team Page ──────────────────────────────────────────────────────────
+﻿'use client';
+// â”€â”€â”€ Create Team Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -44,23 +44,8 @@ export default function CreateTeamPage() {
     setServerError('');
     const initialRules = data.course_code ? JSON.stringify({
       courseCode: data.course_code,
-      instructor: 'Faculty Advisory Panel',
-      deliverables: [
-        {
-          id: `del_${Date.now()}_1`,
-          title: 'Sprint 1: Software Requirements & System Architecture',
-          dueDate: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
-          rubric: 'Functional/Non-functional specifications, ERD, and C4 Architecture Diagrams.',
-          status: 'assigned',
-        },
-        {
-          id: `del_${Date.now()}_2`,
-          title: 'Sprint 2: MVP Core API & Database Integration',
-          dueDate: new Date(Date.now() + 28 * 86400000).toISOString().split('T')[0],
-          rubric: 'Working REST/WebSocket endpoints, authentication, and Supabase database schema.',
-          status: 'assigned',
-        },
-      ],
+      instructor: '',
+      deliverables: [],
     }) : undefined;
 
     const res = await api.teams.create({
@@ -136,7 +121,7 @@ export default function CreateTeamPage() {
           <textarea
             {...register('description')}
             rows={3}
-            placeholder="Describe what your team is building and what kind of teammates you're looking for…"
+            placeholder="Describe what your team is building and what kind of teammates you're looking forâ€¦"
             className={cn(
               'w-full min-h-[96px] text-base sm:text-sm bg-muted rounded-xl p-4 border focus:outline-none focus:border-primary transition-colors resize-none',
               errors.description ? 'border-destructive' : 'border-transparent'
@@ -216,7 +201,7 @@ export default function CreateTeamPage() {
           className="w-full h-12 flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-sm active:scale-[0.99]"
         >
           {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
-          {isSubmitting ? 'Creating Team…' : 'Launch Team'}
+          {isSubmitting ? 'Creating Teamâ€¦' : 'Launch Team'}
         </button>
       </form>
     </div>

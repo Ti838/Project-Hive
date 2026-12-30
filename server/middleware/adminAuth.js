@@ -1,8 +1,10 @@
 import { supabaseAdmin } from '../config/supabase.js';
+import { isStaff } from '../authz/permissions.js';
+import { resolveTokenAccount } from '../services/account.service.js';
 import { verifyAccessToken } from '../utils/jwt.utils.js';
 
 export function hasAdminRole(role) {
-  return role === 'admin' || role === 'super_admin' || role === 'moderator';
+  return isStaff(role);
 }
 
 /**
@@ -57,12 +59,10 @@ export async function adminAuthMiddleware(req, res, next) {
           if (syncedAdmin.is_banned) {
             return res.status(403).json({ error: 'Access Denied: Administrative account is restricted or suspended', code: 'ACCOUNT_SUSPENDED' });
           }
-          if (!hasAdminRole(syncedAdmin.role)) {
-            return res.status(403).json({ error: 'Forbidden: Insufficient administrative role', code: 'ADMIN_CLEARANCE_REQUIRED' });
-          }
           req.user = {
             ...decoded,
             id: syncedAdmin.id,
+            isRoot: true,
             role: syncedAdmin.role,
             email: syncedAdmin.email,
             firstName: syncedAdmin.first_name,
@@ -78,6 +78,7 @@ export async function adminAuthMiddleware(req, res, next) {
       req.user = {
         ...decoded,
         id: 'admin',
+        isRoot: true,
         role: 'admin',
         email: configuredAdminEmail,
         firstName: 'Super',
@@ -97,6 +98,10 @@ export async function adminAuthMiddleware(req, res, next) {
     if (!userId || userId === 'admin') {
       return res.status(403).json({ error: 'Forbidden: Unresolvable admin identity', code: 'ADMIN_IDENTITY_UNKNOWN' });
     }
+
+    // Revoked sessions and bans apply to staff exactly as they do to students.
+    const live = await resolveTokenAccount(decoded);
+    if (!live.account) return res.status(live.status).json({ error: live.error, code: live.code });
 
     // Database lookup for live role and account status verification
     const { data: adminUser, error } = await supabaseAdmin

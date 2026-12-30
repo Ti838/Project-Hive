@@ -10,6 +10,7 @@ const SENSITIVE_USER_FIELDS = [
   'email_verification_expires',
   'password_reset_token',
   'password_reset_expires',
+  'sessions_valid_after',
 ];
 
 export const DEFAULT_USER_SETTINGS = {
@@ -107,6 +108,20 @@ export function camelizeUser(user) {
 
 export const toClient = (user) => camelizeUser(sanitizeUser(user));
 
+/** Fields that belong to the account holder and must never appear on someone else's screen. */
+const OWNER_ONLY = [
+  'email', 'google_id', 'auth_provider', 'settings', 'terms_accepted_at', 'strikes', 'is_banned', 'isBanned', 'location_lat', 'location_lng',
+  'last_login_ip', 'last_login_country', 'last_login_city', 'last_login_device_model', 'last_login_os', 'last_login_browser', 'last_login_at',
+];
+export function toPublicClient(user) {
+  const safe = toClient(user);
+  if (!safe) return null;
+  // Showing an email address is the owner's choice, off by default.
+  const showEmail = user.settings?.showEmail === true ? user.email : undefined;
+  for (const field of OWNER_ONLY) delete safe[field];
+  return showEmail ? { ...safe, email: showEmail } : safe;
+}
+
 export async function uploadBase64ToStorage(base64Str, bucketName, userId, prefix) {
   if (!base64Str || typeof base64Str !== 'string' || !base64Str.startsWith('data:image/')) {
     return base64Str;
@@ -115,6 +130,8 @@ export async function uploadBase64ToStorage(base64Str, bucketName, userId, prefi
     const matches = base64Str.match(/^data:([A-Za-z-+/]+);base64,(.+)$/);
     if (!matches || matches.length !== 3) return base64Str;
     const contentType = matches[1];
+    // SVG can carry scripts, and anything else is not an image we serve.
+    if (!['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'].includes(contentType)) return base64Str;
     const buffer = Buffer.from(matches[2], 'base64');
     const ext = contentType.split('/')[1] || 'png';
     const filePath = `${userId}/${prefix}_${Date.now()}.${ext}`;

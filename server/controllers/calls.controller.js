@@ -1,5 +1,7 @@
 // ─── ProjectHive — Calls Controller (LiveKit Session Management) ──────────────
 import { supabaseAdmin } from '../config/supabase.js';
+import { authorizeRoom } from '../authz/rooms.js';
+import { isUuid } from '../utils/http.js';
 import { createLiveKitToken, getLiveKitServerUrl, formatRoomName } from '../services/livekit.service.js';
 
 /**
@@ -17,11 +19,10 @@ export async function getCallToken(req, res) {
       scope = 'direct', // 'direct' | 'team' | 'project'
       targetId,        // target userId, teamId, or projectId
       callType = 'video', // 'audio' | 'video'
-      roomName: clientRoomName,
     } = req.body;
 
-    if (!targetId && !clientRoomName) {
-      return res.status(400).json({ error: 'targetId or roomName is required' });
+    if (!isUuid(targetId)) {
+      return res.status(400).json({ error: 'targetId is required' });
     }
 
     // Fetch caller user info
@@ -37,7 +38,8 @@ export async function getCallToken(req, res) {
 
     const callerName = `${callerUser.first_name || ''} ${callerUser.last_name || ''}`.trim() || 'ProjectHive User';
 
-    let roomName = clientRoomName;
+    // The room is always derived from an authorized target; a client-chosen name would open any call.
+    let roomName;
     let teamId = null;
     let projectId = null;
     let targetUserId = null;
@@ -49,9 +51,10 @@ export async function getCallToken(req, res) {
         return res.status(400).json({ error: 'Cannot start a call with yourself' });
       }
 
-      if (!roomName) {
-        roomName = formatRoomName('direct', userId, targetUserId);
-      }
+      const { data: friendship } = await supabaseAdmin.from('friends').select('id')
+        .eq('user_id', userId).eq('friend_id', targetUserId).maybeSingle();
+      if (!friendship) return res.status(403).json({ error: 'You must be friends to call this person' });
+      roomName = formatRoomName('direct', userId, targetUserId);
     } else if (scope === 'team') {
       teamId = targetId;
 
@@ -67,16 +70,14 @@ export async function getCallToken(req, res) {
         return res.status(403).json({ error: 'You must be a member of this team to join the call' });
       }
 
-      if (!roomName) {
-        roomName = formatRoomName('team', teamId);
-      }
+      roomName = formatRoomName('team', teamId);
     } else if (scope === 'project') {
       projectId = targetId;
 
       // Verify caller is project owner or in project team
       const { data: project, error: projErr } = await supabaseAdmin
         .from('projects')
-        .select('id, owner_id, team_id')
+        .select('id')
         .eq('id', projectId)
         .single();
 
@@ -84,24 +85,13 @@ export async function getCallToken(req, res) {
         return res.status(404).json({ error: 'Project not found' });
       }
 
-      let authorized = project.owner_id === userId;
-      if (!authorized && project.team_id) {
-        const { data: tm } = await supabaseAdmin
-          .from('team_members')
-          .select('id')
-          .eq('team_id', project.team_id)
-          .eq('user_id', userId)
-          .maybeSingle();
-        if (tm) authorized = true;
-      }
-
-      if (!authorized) {
+      const { data: membership } = await supabaseAdmin
+        .from('project_members').select('role').eq('project_id', projectId).eq('user_id', userId).maybeSingle();
+      if (!membership) {
         return res.status(403).json({ error: 'You are not authorized to join this project call' });
       }
 
-      if (!roomName) {
-        roomName = formatRoomName('project', projectId);
-      }
+      roomName = formatRoomName('project', projectId);
     } else {
       return res.status(400).json({ error: `Unsupported call scope: ${scope}` });
     }
@@ -163,7 +153,7 @@ export async function getCallToken(req, res) {
     });
   } catch (err) {
     console.error('[Calls] Error generating LiveKit token:', err);
-    return res.status(500).json({ error: 'Failed to generate call token', details: err.message });
+    return res.status(500).json({ error: 'Failed to generate call token' });
   }
 }
 
@@ -181,7 +171,7 @@ export async function endCall(req, res) {
     try {
       const { data: call, error: findErr } = await supabaseAdmin
         .from('call_sessions')
-        .select('id, started_at')
+        .select('id, started_at, initiator_id, recipient_id, team_id')
         .eq('room_name', roomName)
         .maybeSingle();
 
@@ -189,7 +179,9 @@ export async function endCall(req, res) {
         console.warn('[Calls] Error locating call in DB:', findErr.message);
       }
 
-      if (call) {
+      const participant = call && ([call.initiator_id, call.recipient_id].includes(req.user.id)
+        || (call.team_id && await authorizeRoom(req.user.id, call.team_id)));
+      if (participant) {
         const started = new Date(call.started_at || Date.now()).getTime();
         const durationSeconds = Math.max(0, Math.round((Date.now() - started) / 1000));
 

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { cn } from '@/lib/utils';
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -16,12 +16,12 @@ export function Badge({
   ...props
 }: BadgeProps) {
   const variants = {
-    default: 'bg-white/[0.08] text-slate-300 border-white/[0.1]',
-    amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-    cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-    outline: 'bg-transparent text-slate-300 border-white/[0.2]',
+    default: 'bg-secondary text-secondary-foreground border-border',
+    amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    rose: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+    cyan: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+    outline: 'bg-transparent text-foreground border-border',
   };
 
   const sizes = {
@@ -30,12 +30,12 @@ export function Badge({
   };
 
   const dotColors = {
-    default: 'bg-slate-400',
-    amber: 'bg-amber-400',
-    emerald: 'bg-emerald-400 animate-pulse',
-    rose: 'bg-rose-400',
-    cyan: 'bg-cyan-400',
-    outline: 'bg-slate-400',
+    default: 'bg-muted-foreground',
+    amber: 'bg-amber-500',
+    emerald: 'bg-emerald-500',
+    rose: 'bg-rose-500',
+    cyan: 'bg-cyan-500',
+    outline: 'bg-muted-foreground',
   };
 
   return (
@@ -53,4 +53,3 @@ export function Badge({
     </span>
   );
 }
-

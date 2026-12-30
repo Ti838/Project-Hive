@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { errorHandler } from '../../middleware/errorHandler.js';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'projecthive-unit-test-secret-that-is-never-used-in-production';
@@ -131,23 +132,23 @@ test('endorseSkill rejects self-endorsement with HTTP 400', async () => {
 
 test('changePassword validates missing and short passwords with HTTP 400', async () => {
   const resMissing = createResponse();
-  await changePassword({ user: { id: 'u1' }, body: { currentPassword: 'old' } }, resMissing, () => {});
+  await changePassword({ user: { id: 'u1' }, body: { currentPassword: 'old' } }, resMissing, (err) => errorHandler(err, {}, resMissing));
   assert.equal(resMissing.statusCode, 400);
 
   const resShort = createResponse();
-  await changePassword({ user: { id: 'u1' }, body: { currentPassword: 'old', newPassword: 'short' } }, resShort, () => {});
+  await changePassword({ user: { id: 'u1' }, body: { currentPassword: 'old', newPassword: 'short' } }, resShort, (err) => errorHandler(err, {}, resShort));
   assert.equal(resShort.statusCode, 400);
 });
 
 test('addSkill rejects missing or whitespace skill name with HTTP 400', async () => {
   const res = createResponse();
-  await addSkill({ user: { id: 'u1' }, body: { name: '   ' } }, res, () => {});
+  await addSkill({ user: { id: 'u1' }, body: { name: '   ' } }, res, (err) => errorHandler(err, {}, res));
   assert.equal(res.statusCode, 400);
   assert.match(res.body.error, /skill name is required/i);
 });
 
 test('endorseSkill rejects blank skillId with HTTP 404', async () => {
   const res = createResponse();
-  await endorseSkill({ user: { id: 'u1' }, params: { userId: 'u2', skillId: '   ' } }, res, () => {});
+  await endorseSkill({ user: { id: 'u1' }, params: { userId: 'u2', skillId: '   ' } }, res, (err) => errorHandler(err, {}, res));
   assert.equal(res.statusCode, 404);
 });

@@ -1,5 +1,5 @@
-'use client';
-// ─── ProjectHive — Call Store (Zustand Global State) ───────────────────────────
+﻿'use client';
+// â”€â”€â”€ ProjectHive â€” Call Store (Zustand Global State) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import { create } from 'zustand';
 import { api } from '@/lib/api';
@@ -123,7 +123,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
   selectedVideoInput: '',
   availableDevices: { audioInputs: [], audioOutputs: [], videoInputs: [] },
 
-  // ── Start Call ─────────────────────────────────────────────────────────────
+  // â”€â”€ Start Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   startCall: async ({ scope, targetId, callType, targetUser, targetTeam, targetProject, socketEmit }) => {
     try {
       set({
@@ -196,7 +196,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     }
   },
 
-  // ── Receive Incoming Call ──────────────────────────────────────────────────
+  // â”€â”€ Receive Incoming Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   handleIncomingCall: (event) => {
     // If user is already active in another call, decline or ignore
     if (get().status === 'CONNECTED' || get().status === 'CONNECTING') {
@@ -213,7 +213,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     });
   },
 
-  // ── Accept Incoming Call ───────────────────────────────────────────────────
+  // â”€â”€ Accept Incoming Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   acceptCall: async (socketEmit) => {
     const invite = get().incomingInvite;
     if (!invite) return false;
@@ -227,7 +227,6 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
       const res = await api.calls.getToken({
         scope,
         targetId,
-        roomName: invite.roomId,
         callType: invite.isVoiceOnly ? 'audio' : 'video',
       });
 
@@ -267,7 +266,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     }
   },
 
-  // ── Reject Incoming Call ───────────────────────────────────────────────────
+  // â”€â”€ Reject Incoming Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   rejectCall: (socketEmit) => {
     const invite = get().incomingInvite;
     if (invite && socketEmit && invite.callerId) {
@@ -280,7 +279,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     setTimeout(() => get().resetCallState(), 1200);
   },
 
-  // ── Cancel Outgoing Call ───────────────────────────────────────────────────
+  // â”€â”€ Cancel Outgoing Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   cancelCall: (socketEmit) => {
     const session = get().session;
     if (session && socketEmit && session.targetId) {
@@ -293,7 +292,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     setTimeout(() => get().resetCallState(), 1200);
   },
 
-  // ── End Active Call ────────────────────────────────────────────────────────
+  // â”€â”€ End Active Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   endCall: (socketEmit) => {
     const session = get().session;
     if (session) {
@@ -309,7 +308,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     setTimeout(() => get().resetCallState(), 1200);
   },
 
-  // ── Modifiers ──────────────────────────────────────────────────────────────
+  // â”€â”€ Modifiers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   setViewMode: (viewMode) => set({ viewMode }),
   setStatus: (status) => set({ status }),
   setSession: (session) => set({ session }),

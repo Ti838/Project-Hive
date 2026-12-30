@@ -1,328 +1,123 @@
-// Squad membership workflows: join requests, approve/reject, remove member, and leader transfer.
+// Team membership: join requests, approval, removal, and leadership transfer.
+// Roster changes run in database functions that lock the team, so capacity cannot be exceeded by concurrent requests.
 
 import { supabaseAdmin } from '../config/supabase.js';
-import { broadcastNotification, getIo } from '../services/socket.service.js';
+import { isBlockedBetween } from '../authz/rooms.js';
+import { notify } from '../services/notification.service.js';
+import { evictFromRoom } from '../services/socket.service.js';
+import { HttpError, h, isUuid, unwrap } from '../utils/http.js';
 import { isTeamLeader } from './teams.shared.js';
 
-export async function postJoinRequest(req, res, next) {
-  try {
-    const userId = req.user.id;
-    const { teamId } = req.params;
-    const { message = '' } = req.body || {};
-
-    const { data: team } = await supabaseAdmin.from('teams').select('id, name, leader_id, is_open, category').eq('id', teamId).single();
-    if (!team) return res.status(404).json({ error: 'Team not found' });
-
-    const { data: mem } = await supabaseAdmin.from('team_members').select('id').eq('team_id', teamId).eq('user_id', userId).maybeSingle();
-    if (mem) return res.status(400).json({ error: 'Already a member' });
-
-    if (team.is_open && team.category?.startsWith('community:')) {
-      await supabaseAdmin.from('team_members').insert({ team_id: teamId, user_id: userId, role: 'member' });
-      const { data: u } = await supabaseAdmin.from('users').select('teams_joined').eq('id', userId).single();
-      await supabaseAdmin.from('users').update({ teams_joined: (u?.teams_joined || 0) + 1 }).eq('id', userId);
-      return res.status(201).json({ message: 'Joined community successfully', joined: true });
-    }
-
-    const { data: existing } = await supabaseAdmin.from('join_requests').select('id').eq('team_id', teamId).eq('user_id', userId).eq('status', 'pending').maybeSingle();
-    if (existing) return res.status(400).json({ error: 'Join request already pending' });
-
-    const { data: jr, error } = await supabaseAdmin.from('join_requests').insert({ team_id: teamId, user_id: userId, message }).select().single();
-    if (error) throw error;
-
-    const { data: applicant } = await supabaseAdmin.from('users').select('first_name, last_name').eq('id', userId).single();
-    const notifTitle = 'New join request';
-    const notifMsg = `${applicant?.first_name} ${applicant?.last_name} requested to join ${team.name}`;
-    await supabaseAdmin.from('notifications').insert({
-      user_id: team.leader_id,
-      type: 'team',
-      title: notifTitle,
-      message: notifMsg,
-      data: { teamId, userId },
-    });
-    broadcastNotification(getIo(), team.leader_id, {
-      type: 'team',
-      title: notifTitle,
-      message: notifMsg,
-      metadata: { teamId, userId },
-    });
-
-    res.status(201).json({ message: 'Join request submitted', joinRequest: jr });
-  } catch (err) {
-    next(err);
-  }
+async function requireLeader(req, teamId, message) {
+  if (!isUuid(teamId)) throw new HttpError(404, 'Team not found');
+  if (!(await isTeamLeader(teamId, req.user.id))) throw new HttpError(403, message);
 }
 
-export async function acceptJoinRequest(req, res, next) {
-  try {
-    const { teamId, requestId } = req.params;
-    const userId = req.user.id;
+const teamName = async (id) => unwrap(await supabaseAdmin.from('teams').select('name').eq('id', id).maybeSingle())?.name || 'the team';
 
-    if (!(await isTeamLeader(teamId, userId))) {
-      return res.status(403).json({ error: 'Only team leader can accept' });
-    }
+export const postJoinRequest = h(async (req, res) => {
+  const { teamId } = req.params;
+  const userId = req.user.id;
+  const team = isUuid(teamId) && unwrap(await supabaseAdmin.from('teams').select('id, name, leader_id, is_open, category, type').eq('id', teamId).maybeSingle());
+  if (!team) throw new HttpError(404, 'Team not found');
+  const member = unwrap(await supabaseAdmin.from('team_members').select('id').eq('team_id', teamId).eq('user_id', userId).maybeSingle());
+  if (member) throw new HttpError(400, 'Already a member');
+  if (await isBlockedBetween(userId, team.leader_id)) throw new HttpError(403, 'You cannot join this team.');
 
-    const { data: jr } = await supabaseAdmin.from('join_requests').select('*').eq('id', requestId).single();
-    if (!jr) return res.status(404).json({ error: 'Join request not found' });
-
-    await supabaseAdmin.from('team_members').insert({ team_id: teamId, user_id: jr.user_id, role: 'member' });
-    await supabaseAdmin.from('join_requests').update({ status: 'accepted' }).eq('id', requestId);
-
-    const { data: team } = await supabaseAdmin.from('teams').select('name').eq('id', teamId).single();
-    const acceptTitle = 'Join Request Accepted!';
-    const acceptMsg = `You were accepted to join ${team?.name}`;
-    await supabaseAdmin.from('notifications').insert({
-      user_id: jr.user_id,
-      type: 'team',
-      title: acceptTitle,
-      message: acceptMsg,
-      data: { teamId },
-    });
-    broadcastNotification(getIo(), jr.user_id, {
-      type: 'team',
-      title: acceptTitle,
-      message: acceptMsg,
-      metadata: { teamId },
-    });
-
-    const { data: u } = await supabaseAdmin.from('users').select('teams_joined').eq('id', jr.user_id).single();
-    await supabaseAdmin.from('users').update({ teams_joined: (u?.teams_joined || 0) + 1 }).eq('id', jr.user_id);
-
-    res.json({ message: 'Join request accepted' });
-  } catch (err) {
-    next(err);
+  if (team.is_open && (team.type === 'community' || team.category?.startsWith('community:'))) {
+    unwrap(await supabaseAdmin.rpc('ph_add_team_member', { p_team: teamId, p_user: userId }));
+    return res.status(201).json({ message: 'Joined community successfully', joined: true });
   }
+
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 2000) : '';
+  const existing = unwrap(await supabaseAdmin.from('join_requests').select('id, status').eq('team_id', teamId).eq('user_id', userId).maybeSingle());
+  if (existing?.status === 'pending') throw new HttpError(400, 'Join request already pending');
+  // One row per person and team: asking again after a rejection, or after leaving, reopens it.
+  const joinRequest = unwrap(await supabaseAdmin.from('join_requests')
+    .upsert({ team_id: teamId, user_id: userId, message, status: 'pending', created_at: new Date().toISOString() }, { onConflict: 'team_id,user_id' }).select('*').single());
+  const applicant = unwrap(await supabaseAdmin.from('users').select('first_name, last_name').eq('id', userId).single());
+  await notify({
+    userId: team.leader_id, actorId: userId, type: 'invitations', title: 'New join request',
+    message: `${applicant.first_name} ${applicant.last_name} requested to join ${team.name}`, link: `/teams/${teamId}`, data: { teamId, userId },
+  });
+  return res.status(201).json({ message: 'Join request submitted', joinRequest });
+});
+
+const resolve = (accept) => h(async (req, res) => {
+  const { teamId, requestId } = req.params;
+  await requireLeader(req, teamId, `Only team leader can ${accept ? 'accept' : 'reject'}`);
+  if (!isUuid(requestId)) throw new HttpError(404, 'Join request not found');
+  const userId = unwrap(await supabaseAdmin.rpc('ph_resolve_team_request', { p_team: teamId, p_request: requestId, p_accept: accept }));
+  await notify({
+    userId, actorId: req.user.id, type: 'invitations', title: accept ? 'Join request accepted' : 'Join request declined',
+    message: accept ? `You were accepted to join ${await teamName(teamId)}` : `Your request to join ${await teamName(teamId)} was declined`,
+    link: accept ? `/teams/${teamId}` : '/teams', data: { teamId },
+  });
+  res.json({ message: accept ? 'Join request accepted' : 'Join request rejected' });
+});
+export const acceptJoinRequest = resolve(true);
+export const rejectJoinRequest = resolve(false);
+
+export const getTeamRequests = h(async (req, res) => {
+  await requireLeader(req, req.params.teamId, 'Only team leader can view requests');
+  const requests = unwrap(await supabaseAdmin.from('join_requests')
+    .select('*, users(id, first_name, last_name, avatar, avatar_color, university, skills)')
+    .eq('team_id', req.params.teamId).eq('status', 'pending').order('created_at', { ascending: false }));
+  // Spreading an array into the client's response wrapper would lose it, so return an object.
+  res.json({ requests: requests.map((r) => ({ ...r, user: r.users })) });
+});
+
+async function removeFromTeam(teamId, userId) {
+  unwrap(await supabaseAdmin.from('team_members').delete().eq('team_id', teamId).eq('user_id', userId));
+  evictFromRoom(userId, teamId);
+  const user = unwrap(await supabaseAdmin.from('users').select('teams_joined').eq('id', userId).maybeSingle());
+  if (user) unwrap(await supabaseAdmin.from('users').update({ teams_joined: Math.max(0, (user.teams_joined || 1) - 1) }).eq('id', userId));
 }
 
-export async function rejectJoinRequest(req, res, next) {
-  try {
-    const { teamId, requestId } = req.params;
-    const userId = req.user.id;
+export const leaveTeam = h(async (req, res) => {
+  const { id: teamId } = req.params;
+  const member = isUuid(teamId) && unwrap(await supabaseAdmin.from('team_members').select('role').eq('team_id', teamId).eq('user_id', req.user.id).maybeSingle());
+  if (!member) throw new HttpError(404, 'You are not a member of this team');
+  if (member.role === 'leader') throw new HttpError(400, 'Team leader cannot leave. Transfer leadership or delete the team first.');
+  await removeFromTeam(teamId, req.user.id);
+  res.json({ ok: true, message: 'You have left the team' });
+});
 
-    if (!(await isTeamLeader(teamId, userId))) {
-      return res.status(403).json({ error: 'Only team leader can reject' });
-    }
+export const kickMember = h(async (req, res) => {
+  const { id: teamId, memberId } = req.params;
+  if (memberId === req.user.id) throw new HttpError(400, 'Leader cannot kick themselves');
+  await requireLeader(req, teamId, 'Only team leader can kick members');
+  const target = isUuid(memberId) && unwrap(await supabaseAdmin.from('team_members').select('role').eq('team_id', teamId).eq('user_id', memberId).maybeSingle());
+  if (!target) throw new HttpError(404, 'User is not a member of this team');
+  await removeFromTeam(teamId, memberId);
+  await notify({ userId: memberId, actorId: req.user.id, type: 'team', title: 'Removed from team', message: `You have been removed from ${await teamName(teamId)}`, data: { teamId } });
+  res.json({ ok: true, message: 'Member removed from team' });
+});
 
-    await supabaseAdmin.from('join_requests').update({ status: 'rejected' }).eq('id', requestId);
-    res.json({ message: 'Join request rejected' });
-  } catch (err) {
-    next(err);
-  }
-}
+/** Leaders can add people they already know; anyone else has to ask to join. */
+export const addMember = h(async (req, res) => {
+  const { id: teamId } = req.params;
+  const { userId } = req.body || {};
+  if (!isUuid(userId)) throw new HttpError(400, 'User ID is required');
+  await requireLeader(req, teamId, 'Only team leader can add members directly');
+  const [friend, request] = await Promise.all([
+    supabaseAdmin.from('friends').select('id').eq('user_id', req.user.id).eq('friend_id', userId).maybeSingle().then(unwrap),
+    supabaseAdmin.from('join_requests').select('id').eq('team_id', teamId).eq('user_id', userId).eq('status', 'pending').maybeSingle().then(unwrap),
+  ]);
+  if (!friend && !request) throw new HttpError(403, 'You can only add friends or people who asked to join.');
+  unwrap(await supabaseAdmin.rpc('ph_add_team_member', { p_team: teamId, p_user: userId }));
+  if (request) unwrap(await supabaseAdmin.from('join_requests').update({ status: 'accepted' }).eq('id', request.id));
+  await notify({ userId, actorId: req.user.id, type: 'team', title: 'Added to team', message: `You have been added to the team: ${await teamName(teamId)}`, link: `/teams/${teamId}`, data: { teamId } });
+  res.json({ ok: true, message: 'Member added successfully' });
+});
 
-export async function getTeamRequests(req, res, next) {
-  try {
-    const { teamId } = req.params;
-    const userId = req.user.id;
-
-    if (!(await isTeamLeader(teamId, userId))) {
-      return res.status(403).json({ error: 'Only team leader can view requests' });
-    }
-
-    const { data: requests, error } = await supabaseAdmin
-      .from('join_requests')
-      .select('*, users(id, first_name, last_name, avatar, avatar_color, university, skills)')
-      .eq('team_id', teamId)
-      .order('created_at', { ascending: false });
-
-    if (error) throw error;
-    res.json(requests || []);
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function leaveTeam(req, res, next) {
-  try {
-    const userId = req.user.id;
-    const { id: teamId } = req.params;
-
-    const { data: mem } = await supabaseAdmin
-      .from('team_members').select('role').eq('team_id', teamId).eq('user_id', userId).single();
-    if (!mem) return res.status(404).json({ error: 'You are not a member of this team' });
-    if (mem.role === 'leader') return res.status(400).json({ error: 'Team leader cannot leave. Transfer leadership or delete the team first.' });
-
-    await supabaseAdmin.from('team_members').delete().eq('team_id', teamId).eq('user_id', userId);
-
-    const { data: u } = await supabaseAdmin.from('users').select('teams_joined').eq('id', userId).single();
-    await supabaseAdmin.from('users').update({ teams_joined: Math.max(0, (u?.teams_joined || 1) - 1) }).eq('id', userId);
-
-    res.json({ ok: true, message: 'You have left the team' });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function kickMember(req, res, next) {
-  try {
-    const leaderId = req.user.id;
-    const { id: teamId, memberId } = req.params;
-
-    if (memberId === leaderId) return res.status(400).json({ error: 'Leader cannot kick themselves' });
-
-    if (!(await isTeamLeader(teamId, leaderId))) {
-      return res.status(403).json({ error: 'Only team leader can kick members' });
-    }
-
-    const { data: targetMem } = await supabaseAdmin
-      .from('team_members').select('role').eq('team_id', teamId).eq('user_id', memberId).single();
-    if (!targetMem) return res.status(404).json({ error: 'User is not a member of this team' });
-
-    await supabaseAdmin.from('team_members').delete().eq('team_id', teamId).eq('user_id', memberId);
-
-    const { data: team } = await supabaseAdmin.from('teams').select('name').eq('id', teamId).single();
-    const kickTitle = 'Removed from Team';
-    const kickMsg = `You have been removed from ${team?.name || 'a team'}`;
-    await supabaseAdmin.from('notifications').insert({
-      user_id: memberId,
-      type: 'team',
-      title: kickTitle,
-      message: kickMsg,
-      data: { teamId },
-    });
-    broadcastNotification(getIo(), memberId, {
-      type: 'team',
-      title: kickTitle,
-      message: kickMsg,
-      metadata: { teamId },
-    });
-
-    const { data: u } = await supabaseAdmin.from('users').select('teams_joined').eq('id', memberId).single();
-    await supabaseAdmin.from('users').update({ teams_joined: Math.max(0, (u?.teams_joined || 1) - 1) }).eq('id', memberId);
-
-    res.json({ ok: true, message: 'Member removed from team' });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function addMember(req, res, next) {
-  try {
-    const leaderId = req.user.id;
-    const { id: teamId } = req.params;
-    const { userId } = req.body || {};
-
-    if (!userId) return res.status(400).json({ error: 'User ID is required' });
-
-    if (!(await isTeamLeader(teamId, leaderId))) {
-      return res.status(403).json({ error: 'Only team leader can add members directly' });
-    }
-
-    const { data: team } = await supabaseAdmin
-      .from('teams')
-      .select('name, max_size')
-      .eq('id', teamId)
-      .single();
-    if (!team) return res.status(404).json({ error: 'Team not found' });
-
-    const { count: currentCount } = await supabaseAdmin
-      .from('team_members')
-      .select('user_id', { count: 'exact', head: true })
-      .eq('team_id', teamId);
-    if (currentCount >= (team.max_size || 5)) {
-      return res.status(400).json({ error: 'Team is already at maximum capacity' });
-    }
-
-    const { data: existingMem } = await supabaseAdmin
-      .from('team_members').select('role').eq('team_id', teamId).eq('user_id', userId).maybeSingle();
-    if (existingMem) return res.status(400).json({ error: 'User is already a member of this team' });
-
-    await supabaseAdmin.from('team_members').insert({ team_id: teamId, user_id: userId, role: 'member' });
-    await supabaseAdmin.from('join_requests').delete().eq('team_id', teamId).eq('user_id', userId);
-
-    const addTitle = 'Added to Team';
-    const addMsg = `You have been added to the team: ${team.name}`;
-    await supabaseAdmin.from('notifications').insert({
-      user_id: userId,
-      type: 'team',
-      title: addTitle,
-      message: addMsg,
-      data: { teamId },
-    });
-    broadcastNotification(getIo(), userId, {
-      type: 'team',
-      title: addTitle,
-      message: addMsg,
-      metadata: { teamId },
-    });
-
-    const { data: u } = await supabaseAdmin.from('users').select('teams_joined').eq('id', userId).single();
-    await supabaseAdmin.from('users').update({ teams_joined: (u?.teams_joined || 0) + 1 }).eq('id', userId);
-
-    res.json({ ok: true, message: 'Member added successfully' });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function transferLeadership(req, res, next) {
-  try {
-    const leaderId = req.user.id;
-    const { id: teamId } = req.params;
-    const { newLeaderId } = req.body || {};
-
-    if (!newLeaderId) return res.status(400).json({ error: 'newLeaderId is required' });
-    if (newLeaderId === leaderId) return res.status(400).json({ error: 'You are already the leader' });
-
-    if (!(await isTeamLeader(teamId, leaderId))) {
-      return res.status(403).json({ error: 'Only the current team leader can transfer leadership' });
-    }
-
-    const { data: targetMem } = await supabaseAdmin
-      .from('team_members')
-      .select('role')
-      .eq('team_id', teamId)
-      .eq('user_id', newLeaderId)
-      .maybeSingle();
-
-    if (!targetMem) {
-      return res.status(404).json({ error: 'Target user is not a member of this team' });
-    }
-
-    const { error: teamUpdateErr } = await supabaseAdmin
-      .from('teams')
-      .update({ leader_id: newLeaderId })
-      .eq('id', teamId);
-
-    if (teamUpdateErr) throw teamUpdateErr;
-
-    await supabaseAdmin
-      .from('team_members')
-      .update({ role: 'leader' })
-      .eq('team_id', teamId)
-      .eq('user_id', newLeaderId);
-
-    await supabaseAdmin
-      .from('team_members')
-      .update({ role: 'member' })
-      .eq('team_id', teamId)
-      .eq('user_id', leaderId);
-
-    const { data: team } = await supabaseAdmin
-      .from('teams')
-      .select('name')
-      .eq('id', teamId)
-      .single();
-
-    const notifTitle = 'Leadership Transferred';
-    const notifMsg = `You are now the team leader of ${team?.name || 'the team'}!`;
-
-    await supabaseAdmin.from('notifications').insert({
-      user_id: newLeaderId,
-      type: 'team',
-      title: notifTitle,
-      message: notifMsg,
-      data: { teamId },
-    });
-
-    broadcastNotification(getIo(), newLeaderId, {
-      type: 'team',
-      title: notifTitle,
-      message: notifMsg,
-      metadata: { teamId },
-    });
-
-    res.json({ ok: true, message: 'Leadership transferred successfully' });
-  } catch (err) {
-    next(err);
-  }
-}
+export const transferLeadership = h(async (req, res) => {
+  const { id: teamId } = req.params;
+  const { newLeaderId } = req.body || {};
+  if (!newLeaderId) throw new HttpError(400, 'newLeaderId is required');
+  if (newLeaderId === req.user.id) throw new HttpError(400, 'You are already the leader');
+  if (!isUuid(teamId) || !isUuid(newLeaderId)) throw new HttpError(404, 'Team or member not found');
+  unwrap(await supabaseAdmin.rpc('ph_transfer_team_leadership', { p_team: teamId, p_from: req.user.id, p_to: newLeaderId }));
+  await notify({ userId: newLeaderId, actorId: req.user.id, type: 'team', title: 'Leadership transferred', message: `You are now the team leader of ${await teamName(teamId)}!`, link: `/teams/${teamId}`, data: { teamId } });
+  res.json({ ok: true, message: 'Leadership transferred successfully' });
+});

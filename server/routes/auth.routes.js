@@ -1,28 +1,30 @@
 import express from 'express';
 import * as authController from '../controllers/auth.controller.js';
 import { authMiddleware } from '../middleware/auth.js';
+import { authLimiter, emailLimiter } from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
-// Public routes — no CAPTCHA
-router.post('/register', authController.register);
-router.post('/login',    authController.login);
-router.post('/refresh',  authController.refresh);
-router.post('/forgot-password', authController.forgotPassword);
-router.post('/reset-password',  authController.resetPassword);
+router.post('/register', authLimiter, emailLimiter, authController.register);
+router.post('/login', authLimiter, authController.login);
+router.post('/refresh', authLimiter, authController.refresh);
+router.post('/forgot-password', emailLimiter, authController.forgotPassword);
+router.post('/reset-password', authLimiter, authController.resetPassword);
 
-// Email verification
-router.get('/verify-email',       authController.verifyEmail);        // ?token=xxx
-router.post('/resend-verification', authController.resendVerification);
+router.get('/verify-email', authLimiter, authController.verifyEmail);
+router.post('/resend-verification', emailLimiter, authController.resendVerification);
 
-// ─── Google OAuth ──────────────────────────────────────────────────────────────
-router.get('/google',          authController.googleInitiate);       // → returns OAuth URL
-router.post('/google/callback', authController.googleCallback);     // ← frontend posts Supabase session
-router.post('/google/code',     authController.googleCodeExchange); // ← frontend posts PKCE code for server-side exchange
+// OAuth through Supabase Auth
+router.get('/providers', authController.listProviders);
+router.get('/oauth/:provider', authController.oauthInitiate);
+router.post('/oauth/callback', authLimiter, authController.oauthCallback);
+router.post('/oauth/code', authLimiter, authController.oauthCodeExchange);
+// Original Google-only paths, kept for already-deployed clients
+router.get('/google', authController.googleInitiate);
+router.post('/google/callback', authLimiter, authController.googleCallback);
+router.post('/google/code', authLimiter, authController.googleCodeExchange);
 
-// Protected routes
 router.post('/logout', authMiddleware, authController.logout);
-router.get('/me',      authMiddleware, authController.getMe);
+router.get('/me', authMiddleware, authController.getMe);
 
 export default router;
-

@@ -1,6 +1,6 @@
 // AI prompt builders for the 11 Hive AI studio modes, chat context, and idea schemas.
 
-import { callAI } from './ai.providers.js';
+import { HttpError } from '../utils/http.js';
 
 export const CAPABILITY_CONFIGS = {
   project_generator: {
@@ -136,7 +136,7 @@ Guidelines:
   return `${systemPrompt}\n\nStudent Query:\n${message || 'Analyze this image.'}`;
 }
 
-export async function generateIdeas({ domain, skills, teamSize, timelineWeeks, constraints }) {
+export async function generateIdeas({ domain, skills, teamSize, timelineWeeks, constraints }, run) {
   const skillsList = Array.isArray(skills)
     ? skills.filter(Boolean).join(', ')
     : (skills || 'General programming');
@@ -165,7 +165,7 @@ Each object must have exactly these fields:
 
 Output the raw JSON array only. Start with [ and end with ].`;
 
-  const result = await callAI(prompt);
+  const result = await run(prompt);
 
   const content = result.text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   let ideas = null;
@@ -181,7 +181,7 @@ Output the raw JSON array only. Start with [ and end with ].`;
   }
 
   if (!ideas || !Array.isArray(ideas) || ideas.length === 0) {
-    throw new Error('AI returned an unstructured response. Please try generating again.');
+    throw new HttpError(424, 'The AI returned ideas we could not read. Please try again.', 'AI_BAD_OUTPUT');
   }
 
   return {
@@ -193,10 +193,10 @@ Output the raw JSON array only. Start with [ and end with ].`;
         ? (idea.techStack || idea.tech_stack).slice(0, 7)
         : [],
       difficulty: idea.difficulty || 'Intermediate',
-      innovationScore: Number(idea.innovationScore || idea.noveltyScore || 7),
+      innovationScore: Number(idea.innovationScore || idea.noveltyScore) || null,
       estimatedWeeks: Number(idea.estimatedWeeks || timelineWeeks || 8),
     })),
-    provider: 'Hive AI',
-    model: 'Hive AI',
+    provider: result.provider,
+    model: result.model,
   };
 }

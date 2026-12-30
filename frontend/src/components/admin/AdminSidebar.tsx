@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import Link from 'next/link';
@@ -14,25 +14,42 @@ import {
   LogOut,
   Shield,
   ExternalLink,
+  GraduationCap,
+  Megaphone,
+  Sparkles,
+  Bell,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/brand';
 
-export const ADMIN_NAV_ITEMS = [
-  { name: 'Dashboard Overview', href: '/admin', icon: LayoutDashboard, exact: true },
-  { name: 'User Management', href: '/admin/users', icon: Users },
-  { name: 'Squads & Teams', href: '/admin/teams', icon: Layers },
-  { name: 'Projects Showcase', href: '/admin/projects', icon: FolderKanban },
-  { name: 'Content Moderation', href: '/admin/moderation', icon: ShieldAlert },
-  { name: 'Security & Access', href: '/admin/security', icon: Shield },
-  { name: 'Support Tickets', href: '/admin/support', icon: MessageSquare },
-  { name: 'System Settings', href: '/admin/system', icon: Sliders },
-  { name: 'Audit Logs', href: '/admin/audit', icon: ScrollText },
+export interface AdminNavItem {
+  name: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  exact?: boolean;
+  permission?: string;
+}
+
+export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
+  { name: 'Dashboard Overview', href: '/admin', icon: LayoutDashboard, exact: true, permission: 'analytics.read' },
+  { name: 'User Management', href: '/admin/users', icon: Users, permission: 'users.read' },
+  { name: 'Universities', href: '/admin/universities', icon: GraduationCap, permission: 'universities.manage' },
+  { name: 'Squads & Teams', href: '/admin/teams', icon: Layers, permission: 'teams.moderate' },
+  { name: 'Projects Showcase', href: '/admin/projects', icon: FolderKanban, permission: 'projects.moderate' },
+  { name: 'Content Moderation', href: '/admin/moderation', icon: ShieldAlert, permission: 'content.moderate' },
+  { name: 'Announcements', href: '/admin/announcements', icon: Megaphone, permission: 'announcements.manage' },
+  { name: 'AI Usage', href: '/admin/ai-usage', icon: Sparkles, permission: 'ai.read' },
+  { name: 'Notification Health', href: '/admin/notifications', icon: Bell, permission: 'system.read' },
+  { name: 'Security & Access', href: '/admin/security', icon: Shield, permission: 'system.read' },
+  { name: 'Support Tickets', href: '/admin/support', icon: MessageSquare, permission: 'tickets.manage' },
+  { name: 'System Settings', href: '/admin/system', icon: Sliders, permission: 'system.read' },
+  { name: 'Audit Logs', href: '/admin/audit', icon: ScrollText, permission: 'audit.read' },
 ];
 
 interface AdminSidebarProps {
   pathname: string;
   user: any;
+  permissions?: string[] | null;
   unreadSupportCount: number;
   onSignOut: () => void;
 }
@@ -40,9 +57,18 @@ interface AdminSidebarProps {
 export function AdminSidebar({
   pathname,
   user,
+  permissions,
   unreadSupportCount,
   onSignOut,
 }: AdminSidebarProps) {
+  const visibleItems = Array.isArray(permissions)
+    ? ADMIN_NAV_ITEMS.filter((item) => !item.permission || permissions.includes(item.permission))
+    : ADMIN_NAV_ITEMS;
+
+  const roleLabel = String(user?.role || 'staff')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
   return (
     <aside className="hidden lg:flex w-64 shrink-0 bg-card border-r border-border flex-col justify-between h-full z-40 select-none transition-colors">
       <div className="flex flex-col h-full min-h-0 overflow-hidden">
@@ -53,7 +79,7 @@ export function AdminSidebar({
 
         {/* Navigation Items */}
         <nav className="p-2.5 space-y-0.5 overflow-y-auto flex-1 min-h-0">
-          {ADMIN_NAV_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.exact
               ? pathname === item.href
@@ -83,7 +109,7 @@ export function AdminSidebar({
                 </div>
 
                 {isSupport && unreadSupportCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-slate-950 animate-pulse shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary text-primary-foreground shrink-0">
                     {unreadSupportCount}
                   </span>
                 )}
@@ -104,7 +130,7 @@ export function AdminSidebar({
                   {user?.first_name} {user?.last_name}
                 </p>
                 <p className="text-[10px] text-muted-foreground truncate font-mono">
-                  Super Administrator
+                  {roleLabel}
                 </p>
               </div>
             </div>
@@ -124,7 +150,7 @@ export function AdminSidebar({
             <button
               type="button"
               onClick={onSignOut}
-              className="flex items-center justify-center p-2 rounded-lg text-rose-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer border border-rose-500/20"
+              className="flex items-center justify-center p-2 rounded-lg text-destructive hover:bg-destructive/10 transition-colors cursor-pointer border border-destructive/20"
               title="Terminate Admin Session"
             >
               <LogOut className="w-4 h-4" />

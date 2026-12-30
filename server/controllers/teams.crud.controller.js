@@ -5,6 +5,7 @@ import { invalidatePublicStats } from '../services/stats.service.js';
 import {
   cleanDescription,
   isTeamLeader,
+  normalizeTeamInput,
   normalizeTeamSummary,
   sanitizeSearch,
 } from './teams.shared.js';
@@ -13,19 +14,9 @@ export async function createTeam(req, res, next) {
   try {
     const userId = req.user.id;
     const {
-      name,
-      description,
-      maxMembers,
-      category,
-      tags,
-      isOpen,
-      avatarUrl,
-      avatar_url,
-      bannerUrl,
-      banner_url,
-      type,
-      rules,
-    } = req.body;
+      name, description, maxMembers, category, tags, isOpen, avatarUrl, avatar_url, bannerUrl, banner_url, type, rules, requiredSkills,
+    } = normalizeTeamInput(req.body);
+    if (!name) return res.status(400).json({ error: 'Team name is required.' });
 
     const determinedType = type || (category?.startsWith('community:') ? 'community' : 'team');
 
@@ -42,14 +33,19 @@ export async function createTeam(req, res, next) {
         avatar_url: avatarUrl || avatar_url || null,
         banner_url: bannerUrl || banner_url || null,
         type: determinedType,
-        rules: rules || null,
+        rules: rules || {},
+        required_skills: requiredSkills || [],
       })
       .select()
       .single();
 
     if (error) throw error;
 
-    await supabaseAdmin.from('team_members').insert({ team_id: team.id, user_id: userId, role: 'leader' });
+    const { error: memberError } = await supabaseAdmin.from('team_members').insert({ team_id: team.id, user_id: userId, role: 'leader' });
+    if (memberError) {
+      await supabaseAdmin.from('teams').delete().eq('id', team.id);
+      throw memberError;
+    }
 
     const { data: u } = await supabaseAdmin.from('users').select('teams_created').eq('id', userId).single();
     await supabaseAdmin.from('users').update({ teams_created: (u?.teams_created || 0) + 1 }).eq('id', userId);
@@ -187,21 +183,11 @@ export async function updateTeam(req, res, next) {
     }
 
     const {
-      name,
-      description,
-      maxMembers,
-      category,
-      tags,
-      isOpen,
-      avatarUrl,
-      avatar_url,
-      bannerUrl,
-      banner_url,
-      type,
-      rules,
-    } = req.body;
+      name, description, maxMembers, category, tags, isOpen, avatarUrl, avatar_url, bannerUrl, banner_url, type, rules, requiredSkills,
+    } = normalizeTeamInput(req.body);
 
     const updates = {};
+    if (requiredSkills !== undefined) updates.required_skills = requiredSkills;
     if (name !== undefined) updates.name = name;
     if (description !== undefined) updates.description = cleanDescription(description);
     if (maxMembers !== undefined) updates.max_size = maxMembers;
@@ -266,7 +252,8 @@ export async function deleteTeam(req, res, next) {
       return res.status(403).json({ error: 'Only team leader can delete the team' });
     }
 
-    await supabaseAdmin.from('teams').delete().eq('id', teamId);
+    const { error } = await supabaseAdmin.from('teams').delete().eq('id', teamId);
+    if (error) throw error;
     await invalidatePublicStats({ section: 'teams', notifyAdmin: true });
     res.json({ ok: true, message: 'Team deleted successfully' });
   } catch (err) {

@@ -2,7 +2,7 @@
 
 import { supabaseAdmin } from '../config/supabase.js';
 import { cacheService } from './cache.service.js';
-import { getActiveUsers, getIo } from './socket.service.js';
+import { ADMIN_ROOM, getActiveUsers, getIo } from './socket.service.js';
 
 const PUBLIC_STATS_CACHE_KEY = 'stats:public';
 const PUBLIC_STATS_TTL_SECONDS = 15;
@@ -16,7 +16,7 @@ export async function computePublicStats() {
   ] = await Promise.all([
     supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
     supabaseAdmin.from('teams').select('*', { count: 'exact', head: true }),
-    supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }),
+    supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).is('deleted_at', null).eq('visibility', 'public').neq('status', 'idea'),
     supabaseAdmin
       .from('users')
       .select('university')
@@ -58,6 +58,6 @@ export async function invalidatePublicStats({ section, notifyAdmin = false } = {
 
   io.emit('stats:invalidate', { section: section || 'all', timestamp: new Date().toISOString() });
   if (notifyAdmin && section) {
-    io.emit('admin:reload', { section });
+    io.to(ADMIN_ROOM).emit('admin:reload', { section });
   }
 }

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -116,18 +116,20 @@ export default function SettingsPage() {
     }
   }, [activeTab]);
 
-  const handleDeleteAccount = async () => {
-    if (!user?.id) return;
+  const handleDeleteAccount = async (password: string): Promise<string | null> => {
+    if (!user?.id) return 'No active account.';
     try {
-      const res = await api.users.deleteOwnAccount(user.id);
+      const res = await api.users.deleteOwnAccount(user.id, password);
       if (res.ok) {
         showToast('Account permanently deleted');
         setTimeout(() => {
           window.location.href = '/login';
         }, 1200);
+        return null;
       }
+      return res.error || 'Could not delete account.';
     } catch {
-      showToast('Failed to delete account');
+      return 'Failed to delete account. Please try again.';
     }
   };
 

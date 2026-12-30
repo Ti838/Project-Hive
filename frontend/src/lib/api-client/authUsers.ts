@@ -1,16 +1,28 @@
-// Auth and Users API client endpoints (login, register, sessions, profile, discovery, skills).
+﻿// Auth and Users API client endpoints (login, register, sessions, profile, discovery, skills).
 
 import type { User, UserSession, UserSettings } from '@/types';
 import { clearTokens, getRefreshToken, request } from './client';
 
 export const authApi = {
-  register: (body: { first_name: string; last_name: string; email: string; password: string; university?: string; turnstileToken?: string }) =>
-    request<{ message: string }>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  register: (body: {
+    first_name: string;
+    last_name: string;
+    email: string;
+    password: string;
+    termsAccepted: true;
+    country?: string;
+    university?: string;
+    universityId?: string;
+    department?: string;
+    major?: string;
+    academicLevel?: string;
+    turnstileToken?: string;
+  }) => request<{ message: string; emailSent?: boolean; requiresVerification?: boolean }>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
 
-  login: (email: string, password: string, deviceMeta?: any) =>
+  login: (email: string, password: string, deviceMeta?: any, remember = true) =>
     request<{ accessToken: string; refreshToken: string; user: User; requiresVerification?: boolean; email?: string }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, deviceMeta }),
+      body: JSON.stringify({ email, password, deviceMeta, remember }),
     }),
 
   resendVerification: (email: string) =>
@@ -32,21 +44,39 @@ export const authApi = {
     request<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
 
   verifyEmail: (token: string) =>
-    request<{ message: string }>(`/auth/verify-email?token=${token}`),
+    request<{ message: string }>(`/auth/verify-email?token=${encodeURIComponent(token)}`),
 
-  googleInitiate: () =>
-    request<{ url: string }>('/auth/google'),
+  providers: () =>
+    request<{ providers: { google: boolean; github: boolean } }>('/auth/providers'),
 
-  googleCodeExchange: (code: string) =>
-    request<{ message: string; accessToken: string; refreshToken: string; user: User }>('/auth/google/code', {
+  oauthInitiate: (provider: 'google' | 'github') =>
+    request<{ url: string }>(`/auth/oauth/${provider}`),
+
+  oauthCallback: (supabaseAccessToken: string) =>
+    request<{ message: string; accessToken: string; refreshToken: string; user: User }>('/auth/oauth/callback', {
+      method: 'POST',
+      body: JSON.stringify({ supabaseAccessToken }),
+    }),
+
+  oauthCodeExchange: (code: string) =>
+    request<{ message: string; accessToken: string; refreshToken: string; user: User }>('/auth/oauth/code', {
       method: 'POST',
       body: JSON.stringify({ code }),
     }),
 
-  googleCallback: (userData: { email: string; googleId: string; firstName?: string; lastName?: string; avatar?: string | null; supabaseAccessToken?: string }) =>
-    request<{ message: string; accessToken: string; refreshToken: string; user: User }>('/auth/google/callback', {
+  googleInitiate: () =>
+    request<{ url: string }>('/auth/oauth/google'),
+
+  googleCodeExchange: (code: string) =>
+    request<{ message: string; accessToken: string; refreshToken: string; user: User }>('/auth/oauth/code', {
       method: 'POST',
-      body: JSON.stringify(userData),
+      body: JSON.stringify({ code }),
+    }),
+
+  googleCallback: (userData: { supabaseAccessToken: string }) =>
+    request<{ message: string; accessToken: string; refreshToken: string; user: User }>('/auth/oauth/callback', {
+      method: 'POST',
+      body: JSON.stringify({ supabaseAccessToken: userData.supabaseAccessToken }),
     }),
 };
 
@@ -111,8 +141,12 @@ export const usersApi = {
     const body = typeof arg1 === 'string' ? { currentPassword: arg1, newPassword: arg2 } : arg1;
     return request<{ message: string }>('/users/me/password', { method: 'PATCH', body: JSON.stringify(body) });
   },
-  deleteOwnAccount: (id: string) =>
-    request<{ ok: boolean; message: string }>(`/users/${id}`, { method: 'DELETE' }),
+  deleteOwnAccount: (id: string, password?: string) =>
+    request<{ ok: boolean; message: string }>(`/users/${id}`, {
+      method: 'DELETE',
+      ...(password !== undefined ? { body: JSON.stringify({ password }) } : {}),
+    }),
+  exportData: () => request<Record<string, any>>('/users/me/export'),
   updateSettings: (settings: Partial<UserSettings>) =>
     request<{ message: string; settings: UserSettings; user: User }>('/users/me/settings', {
       method: 'PATCH',

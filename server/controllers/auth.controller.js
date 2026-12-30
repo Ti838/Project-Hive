@@ -13,7 +13,7 @@ export {
   resetPassword,
 } from './auth.password.controller.js';
 export {
-  googleInitiate,
+  listProviders, oauthInitiate, oauthCallback, oauthCodeExchange, googleInitiate,
   googleCallback,
   googleCodeExchange,
 } from './auth.oauth.controller.js';

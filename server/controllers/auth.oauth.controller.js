@@ -1,147 +1,91 @@
-// Google OAuth / Supabase PKCE login and token exchange callbacks.
+// Google and GitHub sign-in through Supabase Auth.
+// Identity always comes from a token Supabase has verified; nothing the browser claims is trusted.
 
 import { supabase, supabaseAdmin } from '../config/supabase.js';
-import { completeGoogleOAuthLogin, upsertGoogleUser } from './auth.shared.js';
+import { getFrontendUrl, isAllowedOrigin } from '../config/origins.js';
+import { HttpError, h } from '../utils/http.js';
+import { completeOAuthLogin, upsertOAuthUser } from './auth.shared.js';
 
-export async function googleInitiate(req, res) {
+const PROVIDERS = { google: 'email profile', github: 'read:user user:email' };
+let providerCache = { at: 0, value: null };
+
+/** Which providers are actually enabled in Supabase, so the UI never offers a button that cannot work. */
+async function enabledProviders() {
+  if (providerCache.value && Date.now() - providerCache.at < 5 * 60_000) return providerCache.value;
+  const value = { google: false, github: false };
   try {
-    let origin = req.headers.origin;
-    if (!origin && req.headers.referer) {
-      try { origin = new URL(req.headers.referer).origin; } catch { /* ignore invalid referer */ }
-    }
-    const frontendBase = (origin || process.env.FRONTEND_URL_PROD || process.env.FRONTEND_URL || 'https://projecthive-bd.vercel.app').replace(/\/+$/, '');
-    const redirectTo = `${frontendBase}/auth/callback`;
-
-    if (!supabase) {
-      console.error('[ProjectHive] Supabase public client not initialized');
-      return res.status(500).json({ error: 'Authentication service not configured.' });
-    }
-
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo,
-        scopes: 'email profile',
-        skipBrowserRedirect: true,
-        queryParams: {
-          access_type: 'offline',
-          prompt: 'consent',
-        },
-      },
+    const res = await fetch(`${process.env.SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY },
+      signal: AbortSignal.timeout(5000),
     });
-
-    if (error || !data?.url) {
-      console.error('[ProjectHive] Google OAuth initiate error:', error?.message || error);
-      return res.status(500).json({ error: 'Failed to generate Google OAuth URL. ' + (error?.message || '') });
-    }
-
-    res.json({ url: data.url });
-  } catch (error) {
-    console.error('[ProjectHive] Google OAuth initiate catch error:', error?.message || error);
-    res.status(500).json({ error: 'Internal server error during Google sign-in.' });
+    if (!res.ok) return providerCache.value || value;
+    const { external = {} } = await res.json();
+    for (const name of Object.keys(value)) value[name] = Boolean(external[name]);
+    providerCache = { at: Date.now(), value };
+  } catch (err) {
+    console.warn('[OAuth] Could not read provider settings:', err.message);
   }
+  return value;
 }
 
-export async function googleCallback(req, res) {
-  try {
-    let { email, googleId, firstName, lastName, avatar, supabaseAccessToken } = req.body || {};
+export const listProviders = h(async (req, res) => res.json({ providers: await enabledProviders() }));
 
-    if ((!email || !googleId) && supabaseAccessToken) {
-      try {
-        const { data: authData } = await supabaseAdmin.auth.getUser(supabaseAccessToken);
-        if (authData?.user) {
-          const u = authData.user;
-          email = email || u.email;
-          googleId = googleId || u.id;
-          const meta = u.user_metadata || {};
-          const full = meta.full_name || meta.name || '';
-          firstName = firstName || meta.first_name || meta.given_name || full.split(' ')[0] || 'User';
-          lastName = lastName || meta.last_name || meta.family_name || full.split(' ').slice(1).join(' ') || '';
-          avatar = avatar || meta.avatar_url || meta.picture || null;
-        }
-      } catch (adminErr) {
-        console.warn('[ProjectHive] Could not verify token with supabaseAdmin:', adminErr.message);
-      }
-    }
-
-    if (!email || !googleId) {
-      return res.status(400).json({ error: 'Missing required user data.' });
-    }
-
-    const { user: platformUser } = await upsertGoogleUser({ email, googleId, firstName, lastName, avatar });
-    return await completeGoogleOAuthLogin(res, platformUser);
-  } catch (error) {
-    console.error('[ProjectHive] Google OAuth callback UNHANDLED error:', error.message, error.stack);
-    res.status(error.status || 500).json({ error: 'Google sign-in failed: ' + (error.message || 'Internal server error') });
+export const oauthInitiate = h(async (req, res) => {
+  const provider = req.params.provider || 'google';
+  if (!Object.hasOwn(PROVIDERS, provider)) throw new HttpError(404, 'Unknown sign-in provider.');
+  const origin = isAllowedOrigin(req.headers.origin) ? req.headers.origin.replace(/\/+$/, '') : getFrontendUrl();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: `${origin}/auth/callback`,
+      scopes: PROVIDERS[provider],
+      skipBrowserRedirect: true,
+      ...(provider === 'google' ? { queryParams: { access_type: 'offline', prompt: 'consent' } } : {}),
+    },
+  });
+  if (error || !data?.url) {
+    console.error('[OAuth] Initiate error:', error?.message);
+    throw new HttpError(400, 'This sign-in method is not available right now.');
   }
+  res.json({ url: data.url });
+});
+
+async function signInVerifiedUser(req, res, sbUser) {
+  const provider = sbUser.app_metadata?.provider;
+  if (!Object.hasOwn(PROVIDERS, provider)) throw new HttpError(401, 'Unsupported sign-in provider.');
+  const confirmed = sbUser.email_confirmed_at || sbUser.confirmed_at;
+  if (!sbUser.email || !confirmed) throw new HttpError(401, 'Your provider account has no verified email address.');
+  const meta = sbUser.user_metadata || {};
+  const [first, ...rest] = (meta.full_name || meta.name || meta.user_name || '').trim().split(/\s+/);
+  const user = await upsertOAuthUser({
+    provider,
+    providerId: sbUser.id,
+    email: sbUser.email,
+    firstName: meta.given_name || first,
+    lastName: meta.family_name || rest.join(' '),
+    avatar: meta.avatar_url || meta.picture || null,
+  });
+  return completeOAuthLogin(req, res, user);
 }
 
-export async function googleCodeExchange(req, res) {
-  try {
-    const { code } = req.body || {};
+/** Exchanges a Supabase access token (from the callback URL fragment) for a ProjectHive session. */
+export const oauthCallback = h(async (req, res) => {
+  const token = req.body?.supabaseAccessToken;
+  if (typeof token !== 'string' || !token) throw new HttpError(400, 'Missing provider access token.');
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !data?.user) throw new HttpError(401, 'The provider session is invalid or has expired. Please try again.');
+  return signInVerifiedUser(req, res, data.user);
+});
 
-    if (!code) {
-      return res.status(400).json({ error: 'Missing authorization code.' });
-    }
+export const oauthCodeExchange = h(async (req, res) => {
+  const { code } = req.body || {};
+  if (typeof code !== 'string' || !code) throw new HttpError(400, 'Missing authorization code.');
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error || !data?.user) throw new HttpError(401, 'Could not complete sign-in. Please try again.');
+  return signInVerifiedUser(req, res, data.user);
+});
 
-    const { data: sessionData, error: exchErr } = await supabase.auth.exchangeCodeForSession(code);
-
-    if (exchErr || !sessionData?.session) {
-      console.error('[ProjectHive] PKCE exchange error:', exchErr?.message || 'No session returned');
-
-      try {
-        const tokenRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/token?grant_type=pkce`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
-          },
-          body: JSON.stringify({
-            auth_code: code,
-            code_verifier: '',
-          }),
-        });
-
-        if (!tokenRes.ok) {
-          const errText = await tokenRes.text();
-          console.error('[ProjectHive] PKCE REST fallback failed:', tokenRes.status, errText);
-          return res.status(401).json({ error: 'Could not exchange authorization code. Please try again.' });
-        }
-
-        const tokenData = await tokenRes.json();
-        if (tokenData.access_token) {
-          req.body = { supabaseAccessToken: tokenData.access_token };
-          return googleCallback(req, res);
-        }
-      } catch (restErr) {
-        console.error('[ProjectHive] PKCE REST error:', restErr.message);
-      }
-
-      return res.status(401).json({ error: 'Failed to exchange code: ' + (exchErr?.message || 'Unknown error') });
-    }
-
-    const sbUser = sessionData.user || sessionData.session?.user;
-    if (!sbUser) {
-      return res.status(401).json({ error: 'No user data in session.' });
-    }
-
-    const email = sbUser.email?.toLowerCase();
-    if (!email) {
-      return res.status(400).json({ error: 'Could not retrieve email from Google account.' });
-    }
-
-    const fullName = sbUser.user_metadata?.full_name || '';
-    const { user: platformUser } = await upsertGoogleUser({
-      email,
-      googleId: sbUser.id,
-      firstName: sbUser.user_metadata?.given_name || fullName.split(' ')[0] || 'User',
-      lastName: sbUser.user_metadata?.family_name || fullName.split(' ').slice(1).join(' ') || '',
-      avatar: sbUser.user_metadata?.avatar_url || null,
-    });
-
-    return await completeGoogleOAuthLogin(res, platformUser);
-  } catch (error) {
-    console.error('[ProjectHive] Google OAuth code exchange error:', error.message, error.stack);
-    res.status(error.status || 500).json({ error: error.message || 'Internal server error' });
-  }
-}
+// Names used by the original Google-only routes.
+export const googleInitiate = oauthInitiate;
+export const googleCallback = oauthCallback;
+export const googleCodeExchange = oauthCodeExchange;

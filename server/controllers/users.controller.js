@@ -22,7 +22,7 @@ export {
 export {
   updateSettings,
   changePassword,
-  deleteOwnAccount,
+  deleteOwnAccount, exportOwnData,
   createSupportTicket,
   getUserSessions,
   revokeUserSession,

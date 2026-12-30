@@ -1,73 +1,58 @@
-// Notification controller: fetch user notifications and mark individual/all as read.
+// Notification center: history, read state, and delivery preferences.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { emailConfigured } from '../services/email.service.js';
+import { CATEGORIES } from '../services/notification.service.js';
+import { HttpError, h, isUuid, paging, unwrap } from '../utils/http.js';
 
-export async function getNotifications(req, res, next) {
-  try {
-    const userId = req.user.id;
-    const { skip = 0, limit = 20, unreadOnly = false } = req.query;
+export const getNotifications = h(async (req, res) => {
+  const { skip, to, meta } = paging(req.query);
+  let q = supabaseAdmin.from('notifications').select('*', { count: 'exact' }).eq('user_id', req.user.id);
+  if (req.query.unreadOnly === 'true') q = q.eq('is_read', false);
+  if (typeof req.query.type === 'string' && req.query.type) q = q.eq('type', req.query.type);
+  const { data, error, count } = await q.order('created_at', { ascending: false }).range(skip, to);
+  if (error) throw error;
+  const unread = await supabaseAdmin.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', req.user.id).eq('is_read', false);
+  if (unread.error) throw unread.error;
+  res.json({ notifications: data, unreadCount: unread.count || 0, pagination: meta(count) });
+});
 
-    let q = supabaseAdmin
-      .from('notifications')
-      .select('*', { count: 'exact' })
-      .eq('user_id', userId);
+export const markAsRead = h(async (req, res) => {
+  if (!isUuid(req.params.id)) throw new HttpError(404, 'Notification not found');
+  const notification = unwrap(await supabaseAdmin.from('notifications').update({ is_read: true })
+    .eq('id', req.params.id).eq('user_id', req.user.id).select('*').maybeSingle());
+  if (!notification) throw new HttpError(404, 'Notification not found');
+  res.json({ message: 'Marked as read', notification });
+});
 
-    if (unreadOnly === 'true') q = q.eq('is_read', false);
+export const markAllAsRead = h(async (req, res) => {
+  unwrap(await supabaseAdmin.from('notifications').update({ is_read: true }).eq('user_id', req.user.id).eq('is_read', false));
+  res.json({ message: 'All notifications marked as read' });
+});
 
-    q = q.range(parseInt(skip), parseInt(skip) + parseInt(limit) - 1).order('created_at', { ascending: false });
+export const deleteNotification = h(async (req, res) => {
+  if (!isUuid(req.params.id)) throw new HttpError(404, 'Notification not found');
+  const rows = unwrap(await supabaseAdmin.from('notifications').delete().eq('id', req.params.id).eq('user_id', req.user.id).select('id'));
+  if (!rows.length) throw new HttpError(404, 'Notification not found');
+  res.json({ message: 'Notification deleted' });
+});
 
-    const { data: notifications, error, count } = await q;
-    if (error) throw error;
+export const getPreferences = h(async (req, res) => {
+  const row = unwrap(await supabaseAdmin.from('notification_preferences').select('muted_categories, email_categories').eq('user_id', req.user.id).maybeSingle());
+  res.json({
+    emailAvailable: emailConfigured(),
+    categories: Object.entries(CATEGORIES).map(([id, label]) => ({
+      id, label, inApp: !row?.muted_categories?.includes(id), email: Boolean(row?.email_categories?.includes(id)),
+    })),
+  });
+});
 
-    // Unread count
-    const { count: unreadCount } = await supabaseAdmin
-      .from('notifications')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('is_read', false);
-
-    res.json({
-      notifications: notifications || [],
-      unreadCount: unreadCount || 0,
-      pagination: {
-        total: count || 0,
-        skip: parseInt(skip),
-        limit: parseInt(limit),
-        hasMore: parseInt(skip) + parseInt(limit) < (count || 0),
-      },
-    });
-  } catch (err) { next(err); }
-}
-
-export async function markAsRead(req, res, next) {
-  try {
-    const { id } = req.params;
-    const userId = req.user.id;
-
-    const { data, error } = await supabaseAdmin
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('id', id)
-      .eq('user_id', userId)
-      .select()
-      .single();
-
-    if (error || !data) return res.status(404).json({ error: 'Notification not found' });
-    res.json({ message: 'Marked as read', notification: data });
-  } catch (err) { next(err); }
-}
-
-export async function markAllAsRead(req, res, next) {
-  try {
-    await supabaseAdmin.from('notifications').update({ is_read: true }).eq('user_id', req.user.id).eq('is_read', false);
-    res.json({ message: 'All notifications marked as read' });
-  } catch (err) { next(err); }
-}
-
-export async function deleteNotification(req, res, next) {
-  try {
-    const { id } = req.params;
-    await supabaseAdmin.from('notifications').delete().eq('id', id).eq('user_id', req.user.id);
-    res.json({ message: 'Notification deleted' });
-  } catch (err) { next(err); }
-}
+export const updatePreferences = h(async (req, res) => {
+  const known = (list) => (Array.isArray(list) ? [...new Set(list)].filter((c) => Object.hasOwn(CATEGORIES, c)) : []);
+  const { muted, email } = req.body || {};
+  if (!Array.isArray(muted) || !Array.isArray(email)) throw new HttpError(400, 'muted and email must be lists of categories.');
+  unwrap(await supabaseAdmin.from('notification_preferences').upsert({
+    user_id: req.user.id, muted_categories: known(muted), email_categories: known(email), updated_at: new Date().toISOString(),
+  }));
+  res.json({ message: 'Notification preferences saved' });
+});

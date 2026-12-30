@@ -1,6 +1,8 @@
 // Conversation inbox controller: lists team chats, DM threads, unread counts, and pins.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { authorizeRoom } from '../authz/rooms.js';
+import { isUuid, unwrap } from '../utils/http.js';
 import { buildDirectRoomId } from './messages.shared.js';
 
 export async function getTeamConversations(req, res, next) {
@@ -40,7 +42,8 @@ export async function getTeamConversations(req, res, next) {
       .from('messages')
       .select('room_id, content, created_at, sender:sender_id(first_name)')
       .in('room_id', teamIds)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(1000);
 
     if (msgErr) throw msgErr;
 
@@ -84,7 +87,7 @@ export async function getTeamConversations(req, res, next) {
 export async function getTeamMessages(req, res, next) {
   try {
     const { teamId } = req.params;
-    const { skip = 0, limit = 50, roomId } = req.query;
+    const { skip = 0, limit = 50 } = req.query;
     const userId = req.user.id;
 
     const { data: mem } = await supabaseAdmin
@@ -95,12 +98,10 @@ export async function getTeamMessages(req, res, next) {
       .maybeSingle();
     if (!mem) return res.status(403).json({ error: 'Not a member of this team' });
 
-    const targetRoomId = roomId || teamId;
-
     const { data: messages, error, count } = await supabaseAdmin
       .from('messages')
       .select('*, sender:sender_id(id, first_name, last_name, avatar, avatar_color)', { count: 'exact' })
-      .eq('room_id', targetRoomId)
+      .eq('room_id', teamId)
       .range(parseInt(skip), parseInt(skip) + parseInt(limit) - 1)
       .order('created_at', { ascending: false });
 
@@ -283,6 +284,7 @@ export async function togglePinConversation(req, res, next) {
     const myId = req.user.id;
     const roomId = req.params.roomId || req.body?.roomId;
     if (!roomId) return res.status(400).json({ error: 'Missing roomId' });
+    if (!(await authorizeRoom(myId, roomId))) return res.status(403).json({ error: 'You do not have access to this conversation.' });
 
     const { data: existing } = await supabaseAdmin
       .from('conversation_pins')
@@ -319,10 +321,12 @@ export async function deleteConversation(req, res, next) {
   try {
     const { friendId } = req.params;
     const myId = req.user.id;
+    if (!isUuid(friendId)) return res.status(404).json({ error: 'Conversation not found' });
     const ids = [myId, friendId].sort();
     const roomId1 = `${ids[0]}_${ids[1]}`;
     const roomId2 = `${ids[1]}_${ids[0]}`;
-    await supabaseAdmin.from('messages').delete().or(`room_id.eq.${roomId1},room_id.eq.${roomId2}`);
+    // Only the caller's own messages: one person must not be able to erase what the other wrote.
+    unwrap(await supabaseAdmin.from('messages').delete().eq('sender_id', myId).in('room_id', [roomId1, roomId2]));
     res.json({ ok: true });
   } catch (err) {
     next(err);

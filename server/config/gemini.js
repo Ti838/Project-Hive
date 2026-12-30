@@ -49,12 +49,9 @@ export function getOpenRouterKey() { return openRouterApiKey; }
 export function isGeminiReady() { return geminiApiKey !== null; }
 export function isGroqReady() { return groqApiKey !== null; }
 export function isOpenRouterReady() { return openRouterApiKey !== null; }
-export function isAIReady() { return geminiApiKey !== null || groqApiKey !== null || openRouterApiKey !== null; }
-
-// Backward compat
-export const initializeAI = initializeGemini;
-export const initializeNvidiaNIM = initializeGemini;
-export const initializeGroq = initializeGemini;
-export const getNvidiaClient = () => geminiApiKey;
-export const getGroqClient = () => groqApiKey;
-
+export function isCompatibleReady() {
+  return Boolean(process.env.AI_COMPATIBLE_BASE_URL && process.env.AI_COMPATIBLE_API_KEY && process.env.AI_COMPATIBLE_MODEL);
+}
+export function isAIReady() {
+  return isGeminiReady() || isGroqReady() || isOpenRouterReady() || isCompatibleReady();
+}

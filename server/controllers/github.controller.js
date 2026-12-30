@@ -2,7 +2,7 @@
 
 import { supabaseAdmin } from '../config/supabase.js';
 import * as githubService from '../services/github.service.js';
-import { callAI } from './ai.controller.js';
+import { runAI } from '../services/ai.service.js';
 import { getIo } from '../services/socket.service.js';
 
 /**
@@ -291,7 +291,7 @@ ${(patch || '').substring(0, 10000)}
 Provide your developer review now.`;
 
     const fullPrompt = `${systemPrompt}\n\n${userPrompt}`;
-    const result = await callAI(fullPrompt);
+    const result = await runAI({ userId: req.user.id, feature: 'code_review', prompt: fullPrompt });
     res.json({
       review: result.text,
       provider: result.provider,
@@ -309,14 +309,10 @@ export async function handleGitHubWebhook(req, res, next) {
   try {
     const signature = req.headers['x-hub-signature-256'];
     const event = req.headers['x-github-event'];
-    const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET || 'projecthive_dev_secret';
-
-    // Verify signature if secret configured
-    if (webhookSecret && signature) {
-      const isValid = githubService.verifyWebhookSignature(req.body, signature, webhookSecret);
-      if (!isValid) {
-        return res.status(401).json({ error: 'Invalid webhook signature' });
-      }
+    const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET;
+    if (!webhookSecret) return res.status(503).json({ error: 'GitHub webhooks are not configured on this server.' });
+    if (!signature || !req.rawBody || !githubService.verifyWebhookSignature(req.rawBody, signature, webhookSecret)) {
+      return res.status(401).json({ error: 'Invalid webhook signature' });
     }
 
     const payload = req.body;

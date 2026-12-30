@@ -1,10 +1,10 @@
 import express from 'express';
 import { adminAuthMiddleware } from '../middleware/adminAuth.js';
-import { authMiddleware } from '../middleware/auth.js';
+import { permissionsFor, effectiveRole, requirePermission as need } from '../authz/permissions.js';
 import {
-  getStats, getUsers, banUser, changeRole, deleteUser,
+  getStats, getUsers, banUser, verifyUser, changeRole, deleteUser,
   getTeams, deleteTeam,
-  getProjects, deleteProject, featureProject,
+  getProjects, deleteProject, restoreProject, featureProject,
   getSystemFlags, updateFlags,
   getAdminPosts, deleteAdminPost,
   getTickets, resolveTicket, deleteTicket,
@@ -15,80 +15,70 @@ import {
   getSecurityPosture, triggerBreakGlass,
   getBrandingConfig, updateBrandingConfig, purgeCache,
 } from '../controllers/admin.controller.js';
-import { supabaseAdmin } from '../config/supabase.js';
+import {
+  getAiUsage, getNotificationHealth, listAnnouncements, createAnnouncement, updateAnnouncement,
+} from '../controllers/admin.platform.controller.js';
 
 const router = express.Router();
 
-// Enforce Live Database-Backed Admin Authentication across all routes
-router.use(adminAuthMiddleware);
+// Every route below needs a live staff account, then the specific permission it names.
+router.use(adminAuthMiddleware, need('admin.access'));
 
-// ── System KPIs & Telemetry ────────────────────────────
-router.get('/stats',                    getStats);
-router.get('/health',                   getAdminHealth);
-router.get('/client-telemetry',         getClientTelemetry);
-router.get('/devices',                  getDeviceStats);
-router.get('/security/posture',         getSecurityPosture);
-router.post('/security/break-glass',    triggerBreakGlass);
+router.get('/me', (req, res) => {
+  const role = effectiveRole(req.user);
+  res.json({ id: req.user.id, email: req.user.email, role, permissions: permissionsFor(role) });
+});
 
-// ── User Directory & Disciplinary Sanctions ────────────
-router.get('/users',                    getUsers);
-router.get('/users/:id/sessions',       getUserSessionsAdmin);
-router.delete('/users/:id/sessions/:sessionId', revokeSessionAdmin);
-router.patch('/users/:id/ban',          banUser);
-router.patch('/users/:id/role',         changeRole);
-router.delete('/users/:id',             deleteUser);
-router.get('/users/:id/strikes',        getUserStrikes);
-router.post('/users/:id/strikes',       issueStrike);
+// System KPIs & telemetry
+router.get('/stats', need('analytics.read'), getStats);
+router.get('/health', need('system.read'), getAdminHealth);
+router.get('/client-telemetry', getClientTelemetry);
+router.get('/devices', need('users.sessions'), getDeviceStats);
+router.get('/security/posture', need('system.read'), getSecurityPosture);
+router.post('/security/break-glass', need('system.security'), triggerBreakGlass);
 
-// ── Content Moderation Matrix ──────────────────────────
-router.get('/reports',                  getModerationQueue);
-router.patch('/reports/:id/resolve',    resolveReport);
-router.get('/posts',                    getAdminPosts);
-router.delete('/posts/:id',             deleteAdminPost);
+// Users
+router.get('/users', need('users.read'), getUsers);
+router.get('/users/:id/sessions', need('users.sessions'), getUserSessionsAdmin);
+router.delete('/users/:id/sessions/:sessionId', need('users.sessions'), revokeSessionAdmin);
+router.patch('/users/:id/ban', need('users.ban'), banUser);
+router.patch('/users/:id/verify', need('users.verify'), verifyUser);
+router.patch('/users/:id/role', need('roles.assign'), changeRole);
+router.delete('/users/:id', need('users.delete'), deleteUser);
+router.get('/users/:id/strikes', need('users.strike'), getUserStrikes);
+router.post('/users/:id/strikes', need('users.strike'), issueStrike);
 
-// ── Squads & Hubs ──────────────────────────────────────
-router.get('/teams',                    getTeams);
-router.delete('/teams/:id',             deleteTeam);
+// Content moderation
+router.get('/reports', need('content.moderate'), getModerationQueue);
+router.patch('/reports/:id/resolve', need('content.moderate'), resolveReport);
+router.get('/posts', need('content.moderate'), getAdminPosts);
+router.delete('/posts/:id', need('content.moderate'), deleteAdminPost);
+router.get('/teams', need('teams.moderate'), getTeams);
+router.delete('/teams/:id', need('teams.moderate'), deleteTeam);
+router.get('/projects', need('projects.moderate'), getProjects);
+router.delete('/projects/:id', need('projects.moderate'), deleteProject);
+router.post('/projects/:id/restore', need('projects.moderate'), restoreProject);
+router.patch('/projects/:id/feature', need('projects.moderate'), featureProject);
 
-// ── Projects Showcase ──────────────────────────────────
-router.get('/projects',                 getProjects);
-router.delete('/projects/:id',          deleteProject);
-router.patch('/projects/:id/feature',   featureProject);
+// Support tickets
+router.get('/tickets', need('tickets.manage'), getTickets);
+router.patch('/tickets/:id/resolve', need('tickets.manage'), resolveTicket);
+router.delete('/tickets/:id', need('tickets.manage'), deleteTicket);
 
-// ── Support Tickets ────────────────────────────────────
-router.get('/tickets',                  getTickets);
-router.patch('/tickets/:id/resolve',    resolveTicket);
-router.delete('/tickets/:id',           deleteTicket);
+// Announcements, AI usage and notification delivery
+router.get('/announcements', need('announcements.manage'), listAnnouncements);
+router.post('/announcements', need('announcements.manage'), createAnnouncement);
+router.patch('/announcements/:id', need('announcements.manage'), updateAnnouncement);
+router.get('/ai-usage', need('ai.read'), getAiUsage);
+router.get('/notifications/health', need('system.read'), getNotificationHealth);
 
-// ── System Flags & Platform Controls ───────────────────
-router.get('/flags',                    getSystemFlags);
-router.patch('/flags',                  updateFlags);
-router.get('/branding',                 getBrandingConfig);
-router.patch('/branding',               updateBrandingConfig);
-router.post('/cache/purge',             purgeCache);
+// Platform configuration
+router.get('/flags', need('system.read'), getSystemFlags);
+router.patch('/flags', need('system.configure'), updateFlags);
+router.get('/branding', need('system.read'), getBrandingConfig);
+router.patch('/branding', need('system.configure'), updateBrandingConfig);
+router.post('/cache/purge', need('system.configure'), purgeCache);
 
-// ── Audit Ledger ───────────────────────────────────────
-router.get('/audit-logs',               getAuditLogs);
+router.get('/audit-logs', need('audit.read'), getAuditLogs);
 
 export default router;
-
-// DEV HELPER — POST /api/admin/promote-me (Strictly Development & Gated)
-const devRouter = express.Router();
-devRouter.use(authMiddleware);
-devRouter.post('/promote-me', async (req, res) => {
-  if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEV_PROMOTION !== 'true') {
-    return res.status(403).json({
-      error: 'Administrative self-escalation is permanently blocked on this deployment',
-      code: 'PRIVILEGE_ESCALATION_BLOCKED',
-    });
-  }
-  const { data: user, error } = await supabaseAdmin
-    .from('users')
-    .update({ role: 'admin' })
-    .eq('id', req.user.id)
-    .select('id, first_name, last_name, email, role')
-    .single();
-  if (error) return res.status(500).json({ error: 'Failed to promote' });
-  res.json({ message: 'You are now admin! Please log out and log back in.', role: user.role });
-});
-export { devRouter as adminDevRouter };

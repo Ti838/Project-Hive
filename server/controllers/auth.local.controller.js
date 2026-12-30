@@ -3,246 +3,182 @@
 import bcryptjs from 'bcryptjs';
 import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';
-import { generateTokenPair, verifyRefreshToken, setAuthCookies, clearAuthCookies } from '../utils/jwt.utils.js';
+import { clearAuthCookies, verifyRefreshToken } from '../utils/jwt.utils.js';
+import { HttpError, isUuid, unwrap } from '../utils/http.js';
 import { sendVerificationEmail, sendWelcomeEmail } from '../services/email.service.js';
-import { getFlags } from './admin.controller.js';
-import { getClientIp, getClientGeo } from '../utils/ipResolver.js';
+import { clearFailures, isThrottled, recordFailure } from '../services/loginThrottle.js';
+import { hashToken, revokeSessions, rotateSession, startSession } from '../services/session.service.js';
 import { invalidatePublicStats } from '../services/stats.service.js';
-import { isRestrictedAdminAccount, sanitizeUser } from './auth.shared.js';
+import { notify } from '../services/notification.service.js';
+import { getFlags } from './admin.shared.js';
+import { isRestrictedAdminAccount, publicSessionUser, sanitizeUser } from './auth.shared.js';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const MIN_PASSWORD_LENGTH = 8;
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+// Compared against when no account exists, so response time does not reveal registered emails.
+const DUMMY_HASH = bcryptjs.hashSync(crypto.randomBytes(16).toString('hex'), 12);
+
+const text = (value, max = 255) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
+async function issueVerification(user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  unwrap(await supabaseAdmin.from('users').update({
+    email_verification_token: hashToken(token),
+    email_verification_expires: new Date(Date.now() + VERIFY_TTL_MS).toISOString(),
+  }).eq('id', user.id));
+  try {
+    await sendVerificationEmail(user.email, user.first_name, token);
+    return true;
+  } catch (err) {
+    console.error('[Auth] Verification email failed:', err.message);
+    return false;
+  }
+}
 
 export async function register(req, res, next) {
   try {
-    const FLAGS = getFlags();
-    if (!FLAGS.registrationEnabled) {
+    if (!getFlags().registrationEnabled) {
       return res.status(403).json({ error: 'New user registration is currently disabled by administrators.' });
     }
-
-    const firstName = (req.body.firstName || req.body.first_name || '').trim();
-    const lastName = (req.body.lastName || req.body.last_name || '').trim();
-    const email = (req.body.email || '').toLowerCase().trim();
-    const password = req.body.password || '';
-    const university = (req.body.university || '').trim();
-    const major = (req.body.major || req.body.department || '').trim();
-    const yearOfStudy = req.body.yearOfStudy || req.body.year_of_study || null;
+    const body = req.body || {};
+    const firstName = text(body.firstName || body.first_name, 100);
+    const lastName = text(body.lastName || body.last_name, 100);
+    const email = text(body.email).toLowerCase();
+    const password = typeof body.password === 'string' ? body.password : '';
 
     if (!firstName || !lastName || !email || !password) {
       return res.status(400).json({ error: 'All required fields (first name, last name, email, password) must be filled.' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    if (!EMAIL.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > 128) {
+      return res.status(400).json({ error: `Password must be between ${MIN_PASSWORD_LENGTH} and 128 characters.` });
+    }
+    if (body.termsAccepted !== true) {
+      return res.status(400).json({ error: 'You must accept the terms of service and privacy policy.' });
     }
 
-    const { data: existing } = await supabaseAdmin
-      .from('users')
-      .select('id, first_name, email, is_verified')
-      .eq('email', email.toLowerCase())
-      .maybeSingle();
-
+    const existing = unwrap(await supabaseAdmin.from('users').select('id, first_name, email, is_verified').eq('email', email).maybeSingle());
+    if (existing?.is_verified) return res.status(400).json({ error: 'Email already registered. Please sign in.' });
     if (existing) {
-      if (existing.is_verified) {
-        return res.status(400).json({ error: 'Email already registered. Please sign in.' });
-      }
-
-      const verificationToken = crypto.randomBytes(32).toString('hex');
-      const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-      await supabaseAdmin
-        .from('users')
-        .update({
-          email_verification_token: verificationToken,
-          email_verification_expires: verificationExpires.toISOString(),
-        })
-        .eq('id', existing.id);
-
-      try {
-        await sendVerificationEmail(existing.email, existing.first_name, verificationToken);
-      } catch (emailErr) {
-        console.error('[ProjectHive] Resend failed:', emailErr.message);
-      }
-
+      const emailSent = await issueVerification(existing);
       return res.status(201).json({
-        message: 'We sent a new verification link to your email. Please check your inbox.',
-        emailSent: true,
-        requiresVerification: true,
-        user: { email: existing.email },
+        message: 'This email is already waiting for verification. We sent a new link; if you forgot the password, use password reset.',
+        emailSent, requiresVerification: true, user: { email },
       });
     }
 
-    const salt = await bcryptjs.genSalt(12);
-    const passwordHash = await bcryptjs.hash(password, salt);
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-    const { data: user, error: createError } = await supabaseAdmin
-      .from('users')
-      .insert({
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        email: email.toLowerCase().trim(),
-        password_hash: passwordHash,
-        university: university || '',
-        major: major || '',
-        year_of_study: yearOfStudy || null,
-        email_verification_token: verificationToken,
-        email_verification_expires: verificationExpires.toISOString(),
-        is_verified: false,
-      })
-      .select()
-      .single();
-
-    if (createError) {
-      console.error('[ProjectHive] Register error:', createError);
-      return res.status(500).json({ error: 'Failed to create account. Please try again.' });
+    // Typed university names are kept as text; a directory id must point at a real, active record.
+    let university = text(body.university);
+    let country = text(body.country, 100);
+    let universityId = null;
+    if (isUuid(body.universityId)) {
+      const match = unwrap(await supabaseAdmin.from('universities').select('id, name, country').eq('id', body.universityId).eq('status', 'active').maybeSingle());
+      if (!match) return res.status(400).json({ error: 'The selected university is not available.' });
+      universityId = match.id;
+      university = match.name;
+      country = country || match.country;
     }
 
-    try {
-      await sendVerificationEmail(user.email, user.first_name, verificationToken);
-    } catch (emailErr) {
-      console.error('[ProjectHive] Verification email failed:', emailErr.message);
-    }
+    const user = unwrap(await supabaseAdmin.from('users').insert({
+      first_name: firstName,
+      last_name: lastName,
+      email,
+      password_hash: await bcryptjs.hash(password, 12),
+      country: country || null,
+      university,
+      university_id: universityId,
+      major: text(body.major || body.department),
+      academic_level: text(body.academicLevel || body.academic_level, 50) || null,
+      year_of_study: body.yearOfStudy || body.year_of_study || null,
+      terms_accepted_at: new Date().toISOString(),
+      is_verified: false,
+    }).select('id, first_name, last_name, email, university').single());
 
+    const emailSent = await issueVerification(user);
     await invalidatePublicStats({ section: 'users', notifyAdmin: true });
+    await notify({
+      userId: user.id, type: 'system', title: 'Welcome to ProjectHive',
+      message: 'Complete your profile so teammates can find you.', link: '/profile', eventKey: 'account:welcome',
+    });
 
-    res.status(201).json({
-      message: 'Account created! Please check your email and click the verification link.',
-      emailSent: true,
+    return res.status(201).json({
+      message: emailSent
+        ? 'Account created! Please check your email and click the verification link.'
+        : 'Account created, but the verification email could not be sent. Please request it again later.',
+      emailSent,
       requiresVerification: true,
-      user: {
-        id: user.id,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        email: user.email,
-        university: user.university,
-        isVerified: false,
-      },
+      user: { id: user.id, firstName: user.first_name, lastName: user.last_name, email: user.email, university: user.university, isVerified: false },
     });
   } catch (error) {
-    console.error('[ProjectHive] Register error:', error);
-    next(error);
+    return next(error);
   }
 }
 
 export async function verifyEmail(req, res, next) {
   try {
-    const { token } = req.query;
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    if (!token) return res.status(400).json({ error: 'Verification token is required.' });
 
-    if (!token) {
-      return res.status(400).json({ error: 'Verification token is required.' });
-    }
-
-    const { data: user, error } = await supabaseAdmin
-      .from('users')
+    // Links sent before tokens were hashed still hold the raw value; they expire within a day.
+    const [user] = unwrap(await supabaseAdmin.from('users')
       .select('id, email, first_name, email_verification_expires, is_verified')
-      .eq('email_verification_token', token)
-      .maybeSingle();
-
-    if (error || !user) {
-      return res.status(400).json({ error: 'Invalid or expired verification link.' });
-    }
-
-    if (user.is_verified) {
-      return res.json({ message: 'Email already verified. You can sign in now.' });
-    }
-
+      .in('email_verification_token', [hashToken(token), token]).limit(1));
+    if (!user) return res.status(400).json({ error: 'Invalid or expired verification link.' });
+    if (user.is_verified) return res.json({ message: 'Email already verified. You can sign in now.' });
     if (new Date(user.email_verification_expires) < new Date()) {
       return res.status(400).json({ error: 'Verification link has expired. Please request a new one.' });
     }
 
-    await supabaseAdmin
-      .from('users')
-      .update({
-        is_verified: true,
-        email_verification_token: null,
-        email_verification_expires: null,
-      })
-      .eq('id', user.id);
-
+    unwrap(await supabaseAdmin.from('users')
+      .update({ is_verified: true, email_verification_token: null, email_verification_expires: null }).eq('id', user.id));
     try {
       await sendWelcomeEmail(user.email, user.first_name);
     } catch { /* non-fatal welcome email */ }
-
     await invalidatePublicStats({ section: 'users', notifyAdmin: true });
-
-    res.json({ message: 'Email verified successfully! Welcome to ProjectHive' });
+    return res.json({ message: 'Email verified successfully! Welcome to ProjectHive' });
   } catch (error) {
-    console.error('[ProjectHive] Email verify error:', error);
-    next(error);
+    return next(error);
   }
 }
 
 export async function resendVerification(req, res, next) {
   try {
-    const { email } = req.body || {};
-    if (!email || typeof email !== 'string') {
-      return res.status(400).json({ error: 'Email is required.' });
-    }
-
-    const { data: user } = await supabaseAdmin
-      .from('users')
-      .select('id, first_name, is_verified')
-      .eq('email', email.toLowerCase())
-      .maybeSingle();
-
-    if (!user || user.is_verified) {
-      return res.json({ message: 'If that email exists and is unverified, we sent a new link.' });
-    }
-
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-    await supabaseAdmin
-      .from('users')
-      .update({
-        email_verification_token: verificationToken,
-        email_verification_expires: verificationExpires.toISOString(),
-      })
-      .eq('id', user.id);
-
-    await sendVerificationEmail(email, user.first_name, verificationToken);
-
-    res.json({ message: 'Verification email resent. Please check your inbox.' });
+    const email = text(req.body?.email).toLowerCase();
+    if (!email) return res.status(400).json({ error: 'Email is required.' });
+    const user = unwrap(await supabaseAdmin.from('users').select('id, email, first_name, is_verified').eq('email', email).maybeSingle());
+    if (user && !user.is_verified) await issueVerification(user);
+    return res.json({ message: 'If that email exists and is unverified, we sent a new link.' });
   } catch (error) {
-    console.error('[ProjectHive] Resend verify error:', error);
-    next(error);
+    return next(error);
   }
 }
 
 export async function login(req, res, next) {
   try {
-    const { email, password } = req.body || {};
-
-    if (!email || !password) {
+    const { password, remember = true } = req.body || {};
+    const email = text(req.body?.email).toLowerCase();
+    if (!email || typeof password !== 'string' || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
+    if (isThrottled(email)) {
+      return res.status(429).json({ error: 'Too many failed attempts for this account. Try again in 15 minutes or reset your password.', code: 'ACCOUNT_THROTTLED' });
+    }
 
-    const { data: user, error } = await supabaseAdmin
-      .from('users')
-      .select('*')
-      .eq('email', email.toLowerCase())
-      .maybeSingle();
-
-    if (error || !user) {
+    const user = unwrap(await supabaseAdmin.from('users').select('*').eq('email', email).maybeSingle());
+    const passwordOk = await bcryptjs.compare(password, user?.password_hash || DUMMY_HASH);
+    if (!user || !passwordOk) {
+      recordFailure(email);
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
-
-    if (user.is_banned) {
-      return res.status(403).json({ error: 'Your account has been suspended.' });
-    }
-
-    const FLAGS = getFlags();
-    if (FLAGS.emailVerification && !user.is_verified) {
+    // Account state is only revealed to someone who knows the password.
+    if (user.is_banned) return res.status(403).json({ error: 'Your account has been suspended.', code: 'ACCOUNT_SUSPENDED' });
+    if (getFlags().emailVerification && !user.is_verified) {
       return res.status(403).json({
         error: 'Please verify your email before logging in. Check your inbox for the verification link.',
-        requiresVerification: true,
-        email: user.email,
+        requiresVerification: true, email: user.email,
       });
     }
-
-    const isValid = await bcryptjs.compare(password, user.password_hash);
-    if (!isValid) {
-      return res.status(401).json({ error: 'Invalid email or password.' });
-    }
-
     if (isRestrictedAdminAccount(user)) {
       return res.status(403).json({
         error: 'Administrator accounts cannot sign in through the student portal. Please use your dedicated Admin URL.',
@@ -250,194 +186,56 @@ export async function login(req, res, next) {
       });
     }
 
-    const { accessToken, refreshToken } = generateTokenPair(user.id, user.email, user.role);
-    const tokens = [...(user.refresh_tokens || []), refreshToken].slice(-5);
-
-    const clientIp = getClientIp(req);
-    const { country, city } = getClientGeo(req);
-    const deviceMeta = req.body.deviceMeta || {};
-
-    try {
-      await supabaseAdmin
-        .from('users')
-        .update({
-          refresh_tokens: tokens,
-          last_seen: new Date().toISOString(),
-          online_status: 'online',
-          last_login_ip: clientIp,
-          last_login_country: country,
-          last_login_city: city,
-          last_login_device_model: deviceMeta.deviceModel || null,
-          last_login_os: deviceMeta.os || null,
-          last_login_browser: deviceMeta.browser || null,
-          last_login_at: new Date().toISOString(),
-        })
-        .eq('id', user.id);
-    } catch (dbErr) {
-      console.warn('[ProjectHive] Non-fatal: Could not update hardware tracking fields:', dbErr.message);
-      await supabaseAdmin
-        .from('users')
-        .update({ refresh_tokens: tokens, last_seen: new Date().toISOString(), online_status: 'online' })
-        .eq('id', user.id);
+    clearFailures(email);
+    const { accessToken, refreshToken, sessionId, device, isNewDevice } = await startSession(req, res, user, { remember: remember !== false });
+    if (isNewDevice) {
+      await notify({
+        userId: user.id, type: 'security', title: 'New sign-in to your account',
+        message: `${device.browser_name} on ${device.os_name}. If this was not you, sign out that session and change your password.`,
+        link: '/settings?tab=security', eventKey: `login:${sessionId}`,
+      });
     }
-
-    try {
-      const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-      const userAgent = req.headers['user-agent'] || '';
-      const isMobile = /mobile|iphone|android|ipad/i.test(userAgent) || Boolean(deviceMeta.isMobile);
-      const isTablet = /tablet|ipad/i.test(userAgent);
-      const category = isTablet ? 'tablet' : (isMobile ? 'mobile' : 'desktop');
-
-      await supabaseAdmin
-        .from('user_sessions')
-        .insert([{
-          user_id: user.id,
-          session_token_hash: tokenHash,
-          device_category: category,
-          device_model: deviceMeta.deviceModel || (isMobile ? 'Mobile Client' : 'Workstation PC'),
-          os_name: deviceMeta.os || (userAgent.includes('Windows') ? 'Windows' : userAgent.includes('Mac') ? 'macOS' : userAgent.includes('Linux') ? 'Linux' : 'Unknown OS'),
-          os_version: deviceMeta.osVersion || '',
-          browser_name: deviceMeta.browser || (userAgent.includes('Chrome') ? 'Chrome' : userAgent.includes('Firefox') ? 'Firefox' : userAgent.includes('Safari') ? 'Safari' : 'Web Browser'),
-          browser_version: deviceMeta.browserVersion || '',
-          ip_address: clientIp,
-          country: country || null,
-          city: city || null,
-          is_current: true,
-          last_active_at: new Date().toISOString(),
-        }]);
-    } catch (sessionErr) {
-      console.warn('[ProjectHive] Non-fatal: Could not record session in user_sessions:', sessionErr.message);
-    }
-
-    setAuthCookies(res, accessToken, refreshToken);
-
-    res.json({
-      message: 'Login successful',
-      user: {
-        id: user.id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        email: user.email,
-        university: user.university,
-        avatar: user.avatar,
-        avatar_color: user.avatar_color,
-        avatarColor: user.avatar_color,
-        role: user.role,
-        is_verified: user.is_verified,
-        isVerified: user.is_verified,
-      },
-      accessToken,
-      refreshToken,
-      emailVerified: user.is_verified,
-    });
+    return res.json({ message: 'Login successful', user: publicSessionUser(user), accessToken, refreshToken, emailVerified: user.is_verified });
   } catch (error) {
-    console.error('[ProjectHive] Login error:', error);
-    next(error);
+    return next(error);
   }
 }
 
 export async function refresh(req, res, next) {
   try {
     const refreshToken = req.body?.refreshToken || req.cookies?.refreshToken || req.cookies?.refresh_token;
-    if (!refreshToken) {
-      return res.status(401).json({ error: 'Missing refresh token.', code: 'TOKEN_MISSING' });
-    }
-
-    let decoded;
-    try {
-      decoded = verifyRefreshToken(refreshToken);
-    } catch (verErr) {
-      if (verErr.code === 'TOKEN_EXPIRED' || verErr.name === 'TokenExpiredError') {
-        return res.status(401).json({ error: 'Refresh token expired. Please sign in again.', code: 'TOKEN_EXPIRED' });
-      }
-      return res.status(401).json({ error: 'Invalid refresh token.', code: 'INVALID_TOKEN' });
-    }
-
-    const { data: user, error: userErr } = await supabaseAdmin
-      .from('users')
-      .select('id, email, refresh_tokens')
-      .eq('id', decoded.id)
-      .single();
-
-    if (userErr || !user || !(user.refresh_tokens || []).includes(refreshToken)) {
-      return res.status(401).json({ error: 'Invalid or revoked refresh token.', code: 'INVALID_TOKEN' });
-    }
-
-    const tokens = generateTokenPair(user.id, user.email);
-
-    const updatedTokens = (user.refresh_tokens || [])
-      .filter(t => t !== refreshToken)
-      .concat(tokens.refreshToken)
-      .slice(-5);
-
-    await supabaseAdmin
-      .from('users')
-      .update({ refresh_tokens: updatedTokens })
-      .eq('id', user.id);
-
-    setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
-
-    res.json({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
+    if (!refreshToken) return res.status(401).json({ error: 'Missing refresh token.', code: 'TOKEN_MISSING' });
+    const { accessToken, refreshToken: rotated } = await rotateSession(req, res, refreshToken);
+    return res.json({ accessToken, ...(rotated ? { refreshToken: rotated } : {}) });
   } catch (error) {
-    if (error.code === 'TOKEN_EXPIRED' || error.name === 'TokenExpiredError') {
-      return res.status(401).json({ error: 'Refresh token expired. Please sign in again.', code: 'TOKEN_EXPIRED' });
-    }
-    next(error);
+    if (error instanceof HttpError && error.status === 401) clearAuthCookies(res);
+    return next(error);
   }
 }
 
 export async function logout(req, res, next) {
   try {
-    const { refreshToken } = req.body || {};
-    const userId = req.user.id;
-
-    if (refreshToken) {
-      const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    let sessionId = req.user.sid;
+    if (!sessionId && req.body?.refreshToken) {
       try {
-        await supabaseAdmin
-          .from('user_sessions')
-          .update({ revoked_at: new Date().toISOString() })
-          .eq('session_token_hash', tokenHash);
-      } catch { /* non-fatal session revoke */ }
-
-      const { data: user } = await supabaseAdmin
-        .from('users')
-        .select('refresh_tokens')
-        .eq('id', userId)
-        .single();
-
-      if (user) {
-        const updatedTokens = (user.refresh_tokens || []).filter(t => t !== refreshToken);
-        await supabaseAdmin
-          .from('users')
-          .update({ refresh_tokens: updatedTokens, online_status: 'offline' })
-          .eq('id', userId);
-      }
+        const decoded = verifyRefreshToken(req.body.refreshToken);
+        if (decoded.id === req.user.id) sessionId = decoded.sid;
+      } catch { /* an invalid refresh token has nothing left to revoke */ }
     }
-
+    if (sessionId) await revokeSessions(req.user.id, { only: sessionId });
     clearAuthCookies(res);
-    res.json({ message: 'Logged out successfully.' });
+    return res.json({ message: 'Logged out successfully.' });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 }
 
 export async function getMe(req, res, next) {
   try {
-    const { data: user, error } = await supabaseAdmin
-      .from('users')
-      .select('*')
-      .eq('id', req.user.id)
-      .single();
-
-    if (error || !user) {
-      return res.status(404).json({ error: 'User not found.' });
-    }
-
-    res.json({ user: sanitizeUser(user) });
+    const user = unwrap(await supabaseAdmin.from('users').select('*').eq('id', req.user.id).maybeSingle());
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    return res.json({ user: sanitizeUser(user) });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.js';
 import { adminAuthMiddleware } from '../middleware/adminAuth.js';
+import { requirePermission } from '../authz/permissions.js';
 import {
   getUserTickets,
   createTicket,
@@ -14,6 +15,7 @@ import {
 } from '../controllers/support.controller.js';
 
 const router = Router();
+const staff = [adminAuthMiddleware, requirePermission('tickets.manage')];
 
 // ── User Help Center Routes (Authenticated Users) ─────────────
 router.get('/my-tickets', authMiddleware, getUserTickets);
@@ -23,10 +25,10 @@ router.post('/tickets/:id/reply', authMiddleware, replyToTicket);
 router.patch('/tickets/:id/close', authMiddleware, resolveUserTicket);
 
 // ── Admin Support Center Routes (Designated Admins Only) ───────
-router.get('/admin/tickets', adminAuthMiddleware, getAdminTickets);
-router.get('/admin/stats', adminAuthMiddleware, getSupportStats);
-router.post('/admin/tickets/:id/reply', adminAuthMiddleware, replyAdminTicket);
-router.patch('/admin/tickets/:id/status', adminAuthMiddleware, updateAdminTicketStatus);
+router.get('/admin/tickets', staff, getAdminTickets);
+router.get('/admin/stats', staff, getSupportStats);
+router.post('/admin/tickets/:id/reply', staff, replyAdminTicket);
+router.patch('/admin/tickets/:id/status', staff, updateAdminTicketStatus);
 
 export default router;
 

@@ -55,6 +55,44 @@ if (brevoSmtpKey && brevoSmtpUser) {
   console.log('[Email] ✅ Brevo SMTP Relay configured — transactional delivery active.');
 }
 
+export function emailConfigured() {
+  return Boolean(gmailTransporter || brevoSmtpTransporter || process.env.RESEND_API_KEY || process.env.BREVO_API_KEY);
+}
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Generic notification email used by the notification engine. */
+export function sendNotificationEmail({ to, firstName, title, message, url }) {
+  return sendEmail({
+    to,
+    toName: firstName,
+    subject: title,
+    html: emailWrapper({
+      badge: 'NOTIFICATION',
+      title: escapeHtml(title),
+      content: `<p style="margin:0 0 24px;font-size:15px;color:#CBD5E1;line-height:1.7;">${escapeHtml(message)}</p>
+        <p style="text-align:center;margin:0 0 20px;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 30px;background:#F59E0B;color:#1C1917;font-weight:700;text-decoration:none;border-radius:12px;">Open ProjectHive</a></p>
+        <p style="margin:0;font-size:12px;color:#94A3B8;text-align:center;">You can turn these emails off in Settings, under Notifications.</p>`,
+    }),
+  });
+}
+
+export async function sendUniversityVerificationEmail(to, firstName, university, token) {
+  const url = `${FRONTEND_URL}/university/confirm?token=${token}`;
+  queueEmail({
+    to,
+    toName: firstName,
+    subject: 'Confirm your university affiliation',
+    html: emailWrapper({
+      badge: 'UNIVERSITY VERIFICATION',
+      title: 'Confirm your university',
+      content: `<p style="margin:0 0 24px;font-size:15px;color:#CBD5E1;line-height:1.7;">Hello ${escapeHtml(firstName)}, confirm that you study or work at ${escapeHtml(university)}. The link works for 24 hours.</p>
+        <p style="text-align:center;margin:0 0 20px;"><a href="${url}" style="display:inline-block;padding:14px 30px;background:#F59E0B;color:#1C1917;font-weight:700;text-decoration:none;border-radius:12px;">Confirm affiliation</a></p>
+        <p style="margin:0;font-size:12px;color:#94A3B8;text-align:center;">If you did not ask for this, ignore this email.</p>`,
+    }),
+  });
+}
+
 // ─── Unified Send Helper ─────────────────────────────────────────────────────
 export async function sendEmail({ to, toName = '', subject, html }) {
   // Strategy 1: Gmail SMTP (preferred if configured)
@@ -146,12 +184,10 @@ export async function sendEmail({ to, toName = '', subject, html }) {
     }
   }
 
-  // Strategy 4: Fallback Console Output
-  console.log('──────────────────────────────────────────────────────');
-  console.log(`[Email Mock Log] TO: ${to}`);
-  console.log(`[Email Mock Log] SUBJECT: ${subject}`);
-  console.log('──────────────────────────────────────────────────────');
-  return { ok: true, id: 'console-mock', provider: 'console' };
+  // Reached when nothing is configured or every provider failed. Never report this as delivered.
+  const error = emailConfigured() ? 'All email providers failed' : 'No email provider is configured';
+  console.error(`[Email] NOT SENT "${subject}": ${error}`);
+  return { ok: false, error, provider: null };
 }
 
 // ─── Master Modern Email Wrapper ─────────────────────────────────────────────
@@ -241,7 +277,7 @@ export async function sendVerificationEmail(email, firstName, token) {
 
   const content = `
     <p style="margin:0 0 16px;font-size:15px;color:#CBD5E1;line-height:1.7;">
-      Hello <strong style="color:#FFFFFF;">${firstName || 'Developer'}</strong>,
+      Hello <strong style="color:#FFFFFF;">${escapeHtml(firstName || 'Developer')}</strong>,
     </p>
     <p style="margin:0 0 14px;font-size:15px;color:#94A3B8;line-height:1.7;">
       Welcome to <strong style="color:#6366F1;">ProjectHive</strong>!
@@ -309,7 +345,7 @@ export async function sendWelcomeEmail(email, firstName) {
 
   const content = `
     <p style="margin:0 0 20px;font-size:15px;color:#CBD5E1;line-height:1.7;">
-      Welcome aboard, <strong style="color:#FFFFFF;">${firstName || 'Developer'}</strong>! 🎉
+      Welcome aboard, <strong style="color:#FFFFFF;">${escapeHtml(firstName || 'Developer')}</strong>! 🎉
     </p>
     <p style="margin:0 0 24px;font-size:14px;color:#94A3B8;line-height:1.7;">
       Your email is officially verified. Your developer identity is live across the ProjectHive ecosystem. Here is how you can jump in right now:
@@ -398,7 +434,7 @@ export async function sendPasswordResetEmail(email, firstName, token) {
 
   const content = `
     <p style="margin:0 0 16px;font-size:15px;color:#CBD5E1;line-height:1.7;">
-      Hello <strong style="color:#FFFFFF;">${firstName || 'Developer'}</strong>,
+      Hello <strong style="color:#FFFFFF;">${escapeHtml(firstName || 'Developer')}</strong>,
     </p>
     <p style="margin:0 0 24px;font-size:15px;color:#94A3B8;line-height:1.7;">
       We received a request to reset your ProjectHive account password. Click the button below to create a new password.

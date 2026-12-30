@@ -8,6 +8,7 @@ import {
   checkProfileAccess,
   fetchUserProfileCounts,
   toClient,
+  toPublicClient,
   uploadBase64ToStorage,
 } from './users.shared.js';
 
@@ -81,13 +82,15 @@ export async function getUserProfile(req, res, next) {
       .eq('id', id)
       .single();
 
-    if (error || !user) return res.status(404).json({ error: 'User not found' });
+    if (error || !user || user.is_banned) return res.status(404).json({ error: 'User not found' });
 
     const requesterId = req.user?.id;
     let friendshipStatus = 'none';
     if (requesterId) {
       friendshipStatus = await computeRelationshipState(requesterId, id);
     }
+
+    if (friendshipStatus === 'BLOCKED_BY_OTHER') return res.status(404).json({ error: 'User not found' });
 
     const counts = await fetchUserProfileCounts(id);
 
@@ -117,7 +120,7 @@ export async function getUserProfile(req, res, next) {
       });
     }
 
-    const clientUser = toClient(user);
+    const clientUser = friendshipStatus === 'SELF' ? toClient(user) : toPublicClient(user);
     clientUser.friendshipStatus = friendshipStatus;
     clientUser.isLocked = false;
     clientUser.mutualCount = mutualInfo.mutualCount;
@@ -159,7 +162,23 @@ export async function updateProfile(req, res, next) {
       bannerImage = await uploadBase64ToStorage(bannerImage, 'banners', userId, 'banner');
     }
 
+    const tooLong = Object.entries({ firstName: [firstName, 100], lastName: [lastName, 100], bio: [bio, 2000], university: [university, 255], major: [major, 255], github: [github, 255], linkedin: [linkedin, 255], portfolio: [portfolio, 255] })
+      .find(([, [value, max]]) => typeof value === 'string' && value.length > max);
+    if (tooLong) return res.status(400).json({ error: `${tooLong[0]} is too long.` });
+    for (const image of [avatar, bannerImage]) {
+      if (typeof image === 'string' && image.startsWith('data:')) return res.status(415).json({ error: 'The image could not be stored. Use a PNG, JPEG, WebP or GIF file.' });
+    }
+
     const updates = {};
+    for (const [key, column, max] of [['country', 'country', 100], ['academicLevel', 'academic_level', 50], ['department', 'department', 255]]) {
+      if (typeof body[key] === 'string') updates[column] = body[key].trim().slice(0, max) || null;
+    }
+    if (Array.isArray(body.interests)) updates.interests = [...new Set(body.interests.map((i) => String(i).trim().slice(0, 60)).filter(Boolean))].slice(0, 30);
+    if (body.collaborationPreferences && typeof body.collaborationPreferences === 'object') {
+      const { remote, roles, languages } = body.collaborationPreferences;
+      const strings = (v) => (Array.isArray(v) ? v.map((x) => String(x).slice(0, 60)).slice(0, 10) : []);
+      updates.collaboration_preferences = { remote: remote === true, roles: strings(roles), languages: strings(languages) };
+    }
     if (firstName !== undefined) updates.first_name = firstName;
     if (lastName !== undefined) updates.last_name = lastName;
     if (bio !== undefined) updates.bio = bio;
