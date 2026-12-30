@@ -1,10 +1,11 @@
-import type { Stats } from '@/types';
+﻿import type { Stats } from '@/types';
 import { request } from './api-client/client';
 import { authApi, usersApi } from './api-client/authUsers';
 import { projectsApi, teamsApi } from './api-client/teamsProjects';
 import { friendsApi, messagesApi, notificationsApi, postsApi, storiesApi } from './api-client/social';
 import { aiApi, callsApi, githubApi, reportsApi } from './api-client/aiCallsGithub';
 import { adminApi, supportApi } from './api-client/adminSupport';
+import { platformApi, universitiesApi, workspaceApi } from './api-client/platform';
 
 export {
   getBaseUrl,
@@ -34,4 +35,7 @@ export const api = {
   reports: reportsApi,
   admin: adminApi,
   support: supportApi,
+  universities: universitiesApi,
+  workspace: workspaceApi,
+  platform: platformApi,
 };

@@ -1,131 +1,126 @@
-'use client';
+﻿'use client';
 
-// Security confirmation modals: 2FA authenticator setup and permanent account deletion dialog.
+// Security confirmation modal: permanent account deletion dialog with password confirmation.
 
-import { AlertTriangle, KeyRound, QrCode } from 'lucide-react';
+import { useEffect } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 
 interface SecurityModalsProps {
-  showMfaModal: boolean;
-  setShowMfaModal: (open: boolean) => void;
-  mfaCode: string;
-  setMfaCode: (code: string) => void;
-  onEnableMfa: () => void;
   showDeleteModal: boolean;
   setShowDeleteModal: (open: boolean) => void;
   deleteConfirmText: string;
   setDeleteConfirmText: (text: string) => void;
+  deletePassword: string;
+  setDeletePassword: (password: string) => void;
+  requiresPassword?: boolean;
+  deleteError?: string | null;
+  deleting?: boolean;
   onConfirmDelete: () => void;
 }
 
 export function SecurityModals({
-  showMfaModal,
-  setShowMfaModal,
-  mfaCode,
-  setMfaCode,
-  onEnableMfa,
   showDeleteModal,
   setShowDeleteModal,
   deleteConfirmText,
   setDeleteConfirmText,
+  deletePassword,
+  setDeletePassword,
+  requiresPassword = true,
+  deleteError,
+  deleting = false,
   onConfirmDelete,
 }: SecurityModalsProps) {
+  useEffect(() => {
+    if (!showDeleteModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowDeleteModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showDeleteModal, setShowDeleteModal]);
+
+  if (!showDeleteModal) return null;
+
+  const canConfirm = deleteConfirmText === 'DELETE' && (!requiresPassword || deletePassword.length > 0) && !deleting;
+
   return (
-    <>
-      {showMfaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md bg-[#0e131b] border border-foreground/10 rounded-3xl p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b border-foreground/10 pb-3">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-amber-400" />
-                <h3 className="text-sm font-bold text-white">Setup Authenticator App</h3>
-              </div>
-              <button onClick={() => setShowMfaModal(false)} className="text-slate-400 hover:text-white text-xs">
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-300">
-              Scan this QR code with Google Authenticator, 1Password, or Microsoft Authenticator, then enter the 6-digit confirmation code.
-            </p>
-
-            <div className="flex flex-col items-center justify-center p-4 bg-slate-900 rounded-2xl border border-foreground/10 space-y-3">
-              <div className="w-36 h-36 bg-white rounded-xl p-2 flex items-center justify-center">
-                <QrCode className="w-32 h-32 text-slate-950" />
-              </div>
-              <div className="font-mono text-xs text-amber-400 font-bold tracking-widest">
-                HJ3K 89LP QW4R 7T99
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-mono uppercase text-slate-400">6-Digit Verification Code</label>
-              <input
-                type="text"
-                maxLength={6}
-                value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="123456"
-                className="w-full h-11 text-center font-mono text-lg tracking-widest bg-slate-900 border border-foreground/10 rounded-xl text-white focus:outline-none focus:border-amber-400"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-foreground/10">
-              <button
-                onClick={() => setShowMfaModal(false)}
-                className="px-4 py-2 rounded-xl bg-foreground/5 text-slate-300 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={onEnableMfa}
-                disabled={mfaCode.length !== 6}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold disabled:opacity-50"
-              >
-                Verify & Enable 2FA
-              </button>
-            </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-account-title"
+      onClick={() => setShowDeleteModal(false)}
+    >
+      <div
+        className="w-full max-w-md bg-card border border-destructive/40 rounded-3xl p-6 shadow-2xl space-y-4 text-card-foreground"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-destructive">
+            <AlertTriangle className="w-5 h-5" />
+            <h3 id="delete-account-title" className="text-sm font-bold text-foreground">
+              Permanently Delete Account?
+            </h3>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowDeleteModal(false)}
+            aria-label="Close dialog"
+            className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      )}
 
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md bg-[#0e131b] border border-rose-500/30 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-2 text-rose-400">
-              <AlertTriangle className="w-5 h-5" />
-              <h3 className="text-sm font-bold text-white">Permanently Delete Account?</h3>
-            </div>
-            <p className="text-xs text-slate-300">
-              All your student profile details, squad memberships, and personal messages will be permanently removed. To confirm, type <strong className="text-rose-400">DELETE</strong> below:
-            </p>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Your profile and personal credentials will be permanently removed. Shared teams and projects you contributed to will remain intact for your teammates. Type <strong className="text-destructive">DELETE</strong> to confirm.
+        </p>
+
+        <div className="space-y-3">
+          <input
+            type="text"
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="Type DELETE"
+            className="w-full h-10 px-3 bg-background border border-input rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-destructive"
+          />
+
+          {requiresPassword && (
             <input
-              type="text"
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder="Type DELETE"
-              className="w-full h-10 px-3 bg-slate-900 border border-rose-500/30 rounded-xl text-xs text-white focus:outline-none focus:border-rose-500"
+              type="password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Enter your current password"
+              autoComplete="current-password"
+              className="w-full h-10 px-3 bg-background border border-input rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-destructive"
             />
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="px-3.5 py-2 rounded-xl bg-foreground/5 text-slate-300 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setShowDeleteModal(false);
-                  onConfirmDelete();
-                }}
-                disabled={deleteConfirmText !== 'DELETE'}
-                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold disabled:opacity-50"
-              >
-                Confirm Deletion
-              </button>
-            </div>
-          </div>
+          )}
+
+          {deleteError && (
+            <p className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-xl px-3 py-2">
+              {deleteError}
+            </p>
+          )}
         </div>
-      )}
-    </>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setShowDeleteModal(false)}
+            className="px-3.5 py-2 rounded-xl bg-secondary text-secondary-foreground text-xs font-semibold hover:bg-secondary/80 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirmDelete}
+            disabled={!canConfirm}
+            className="px-3.5 py-2 rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-bold disabled:opacity-50 transition-colors"
+          >
+            {deleting ? 'Deleting…' : 'Confirm Deletion'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

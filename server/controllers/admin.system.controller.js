@@ -1,9 +1,11 @@
 // Admin system telemetry: stats, flags, health checks, security posture, and break-glass controls.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { forgetAllAccounts } from '../services/account.service.js';
+import { isUuid } from '../utils/http.js';
 import { cacheService } from '../services/cache.service.js';
 import { invalidatePublicStats } from '../services/stats.service.js';
-import { getActiveUsers, getIo } from '../services/socket.service.js';
+import { ADMIN_ROOM, getActiveUsers, getIo } from '../services/socket.service.js';
 import {
   broadcastAdminUpdate,
   computeSecurityPostureScore,
@@ -11,6 +13,7 @@ import {
   sanitizeSearch,
   FLAGS,
   getFlags,
+  loadFlagsFromDB,
   getBranding,
   setBranding,
   sanitizeBrandAssetUrl,
@@ -130,10 +133,11 @@ export async function updateFlags(req, res) {
   }
   // Persist to DB (upsert)
   if (updates.length > 0) {
-    try {
-      await supabaseAdmin.from('system_flags').upsert(updates, { onConflict: 'key' });
-    } catch (e) {
-      console.warn('[Admin] Failed to persist flags to DB:', e.message);
+    const { error } = await supabaseAdmin.from('system_flags').upsert(updates, { onConflict: 'key' });
+    if (error) {
+      console.error('[Admin] Failed to persist flags to DB:', error.message);
+      await loadFlagsFromDB();
+      return res.status(503).json({ error: 'The settings could not be saved. Nothing was changed.' });
     }
   }
 
@@ -149,8 +153,8 @@ export async function updateFlags(req, res) {
   });
   const io = getIo();
   if (io) {
-    io.emit('admin:reload', { section: 'flags' });
-    io.emit('flags:update', FLAGS);
+    io.to(ADMIN_ROOM).emit('admin:reload', { section: 'flags' });
+    io.to(ADMIN_ROOM).emit('flags:update', FLAGS);
   }
 
   console.log('[Admin] System flags updated:', FLAGS);
@@ -500,13 +504,20 @@ export async function triggerBreakGlass(req, res, next) {
     }
 
     const adminId = req.user.id;
+    const currentSession = req.user.sid;
     const adminEmail = req.user.email;
 
-    // Revoke all non-current sessions in database
-    await supabaseAdmin
-      .from('user_sessions')
-      .update({ revoked_at: new Date().toISOString() })
-      .is('revoked_at', null);
+    // Revoke every session except the one responding to the incident
+    let revoke = supabaseAdmin.from('user_sessions').update({ revoked_at: new Date().toISOString() }).is('revoked_at', null);
+    if (currentSession) revoke = revoke.neq('id', currentSession);
+    const { error: revokeError } = await revoke;
+    if (revokeError) throw revokeError;
+    // Tokens without a tracked session are cut off by timestamp. The caller stays signed in to handle the incident.
+    const { error: cutOffError } = await supabaseAdmin.from('users')
+      .update({ sessions_valid_after: new Date().toISOString(), refresh_tokens: [] })
+      .neq('id', isUuid(adminId) ? adminId : '00000000-0000-0000-0000-000000000000');
+    if (cutOffError) throw cutOffError;
+    forgetAllAccounts();
 
     // Record immutable audit entry
     await logAdminAction({
@@ -532,6 +543,8 @@ export async function triggerBreakGlass(req, res, next) {
         message: 'A security break-glass protocol was executed. Please re-authenticate your session.',
         timestamp: new Date().toISOString(),
       });
+      const sockets = await io.fetchSockets();
+      sockets.filter((s) => !s.rooms.has(`user_${adminId}`)).forEach((s) => s.disconnect(true));
     }
 
     res.json({

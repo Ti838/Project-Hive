@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { errorHandler } from '../../middleware/errorHandler.js';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'projecthive-unit-test-secret-that-is-never-used-in-production';
@@ -82,24 +83,24 @@ test('auth sanitizeUser removes credential and token secrets', () => {
 
 test('auth input validation enforces required fields, password lengths, and refresh token presence', async () => {
   const regMissing = createResponse();
-  await register({ body: { email: 'a@b.edu' } }, regMissing, () => {});
+  await register({ body: { email: 'a@b.edu' } }, regMissing, (err) => errorHandler(err, {}, regMissing));
   assert.equal(regMissing.statusCode, 400);
 
   const regShort = createResponse();
-  await register({ body: { firstName: 'A', lastName: 'B', email: 'a@b.edu', password: '123' } }, regShort, () => {});
+  await register({ body: { firstName: 'A', lastName: 'B', email: 'a@b.edu', password: '123' } }, regShort, (err) => errorHandler(err, {}, regShort));
   assert.equal(regShort.statusCode, 400);
 
   const loginMissing = createResponse();
-  await login({ body: { email: 'a@b.edu' } }, loginMissing, () => {});
+  await login({ body: { email: 'a@b.edu' } }, loginMissing, (err) => errorHandler(err, {}, loginMissing));
   assert.equal(loginMissing.statusCode, 400);
 
   const refreshMissing = createResponse();
-  await refresh({ body: {}, cookies: {} }, refreshMissing, () => {});
+  await refresh({ body: {}, cookies: {} }, refreshMissing, (err) => errorHandler(err, {}, refreshMissing));
   assert.equal(refreshMissing.statusCode, 401);
   assert.equal(refreshMissing.body.code, 'TOKEN_MISSING');
 
   const resetShort = createResponse();
-  await resetPassword({ body: { token: 'tok', password: 'short' } }, resetShort, () => {});
+  await resetPassword({ body: { token: 'tok', password: 'short' } }, resetShort, (err) => errorHandler(err, {}, resetShort));
   assert.equal(resetShort.statusCode, 400);
 });
 

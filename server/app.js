@@ -5,6 +5,8 @@ import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import crypto from 'crypto';
 
+import { isAllowedOrigin } from './config/origins.js';
+
 import { errorHandler } from './middleware/errorHandler.js';
 import { sanitizeInputMiddleware } from './middleware/sanitize.js';
 
@@ -17,10 +19,10 @@ import notificationsRoutes from './routes/notifications.routes.js';
 import aiRoutes from './routes/ai.routes.js';
 import friendsRoutes from './routes/friends.routes.js';
 import adminRoutes from './routes/admin.routes.js';
-import { adminDevRouter } from './routes/admin.routes.js';
+import { adminAuthMiddleware } from './middleware/adminAuth.js';
 import { adminLogin } from './controllers/admin.auth.controller.js';
 import { getFlags, createReport, getBrandingConfig } from './controllers/admin.controller.js';
-import { authMiddleware } from './middleware/auth.js';
+import { authMiddleware, optionalAuthMiddleware } from './middleware/auth.js';
 import postsRoutes from './routes/posts.routes.js';
 import storiesRoutes from './routes/stories.routes.js';
 import callsRoutes from './routes/calls.routes.js';
@@ -28,6 +30,11 @@ import githubRoutes from './routes/github.routes.js';
 import supportRoutes from './routes/support.routes.js';
 import { keySigner } from './services/crypto/keySigner.service.js';
 import { globalLimiter, authLimiter, aiLimiter } from './middleware/rateLimiter.js';
+import universitiesRoutes from './routes/universities.routes.js';
+import workspaceRoutes from './routes/workspace.routes.js';
+import { listMyInvitations, respondToInvitation } from './controllers/projects.team.controller.js';
+import { getMyWork, getPublicPortfolio } from './controllers/dashboard.controller.js';
+import { search } from './controllers/search.controller.js';
 import { shutdownManager } from './utils/shutdownManager.js';
 import { cacheService } from './services/cache.service.js';
 import { getCachedPublicStats } from './services/stats.service.js';
@@ -35,35 +42,17 @@ import { getCachedPublicStats } from './services/stats.service.js';
 const app = express();
 
 // ─── 1. REVERSE PROXY CONFIGURATION ──────────────────────────────────────────
-// Trust all reverse proxy hops (Render + Cloudflare edge) so req.secure,
-// client IP resolution (X-Forwarded-For), and Secure cookies function accurately.
-app.set('trust proxy', true);
+// Trust a fixed number of hops. Trusting every hop lets callers forge X-Forwarded-For and dodge rate limits.
+app.set('trust proxy', parseInt(process.env.TRUST_PROXY_HOPS || '1', 10));
+app.disable('x-powered-by');
 
 // ─── 2. PRODUCTION CORS CONFIGURATION ────────────────────────────────────────
-const explicitOrigins = [
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
-  'http://localhost:5000',
-  'http://127.0.0.1:5000',
-  'http://localhost:5500',
-  'http://127.0.0.1:5500',
-  process.env.CLIENT_URL,
-  process.env.FRONTEND_URL,
-  process.env.FRONTEND_URL_PROD,
-].filter(Boolean);
-
 const corsOptions = {
   origin: function (origin, callback) {
     // Allow non-browser requests (Postman, cURL, server-to-server, curl health checks)
     if (!origin) return callback(null, true);
 
-    const isExplicitlyAllowed = explicitOrigins.includes(origin);
-    const isVercelSubdomain = /\.vercel\.app$/.test(origin);
-    const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-
-    if (isExplicitlyAllowed || isVercelSubdomain || isLocalhost) {
-      return callback(null, true);
-    }
+    if (isAllowedOrigin(origin)) return callback(null, true);
 
     console.warn(`[CORS Blocked] Origin: ${origin}`);
     return callback(null, false);
@@ -171,17 +160,19 @@ app.use(morgan('combined'));
 app.use(cookieParser());
 
 // Body parsing (15MB default — to match frontend media upload limits)
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({
+  limit: '15mb',
+  // GitHub signs the exact bytes it sent, so keep them for signature verification.
+  verify: (req, _res, buf) => { if (req.originalUrl.startsWith('/api/github/webhook')) req.rawBody = Buffer.from(buf); },
+}));
 app.use(express.urlencoded({ limit: '15mb', extended: true }));
 
 // XSS sanitization — strip dangerous HTML/scripts from all inputs
-app.use(sanitizeInputMiddleware);
+// AI and code-review prompts are exempt: they carry source code that must arrive unmodified and is never rendered as HTML.
+app.use((req, res, next) => (/^\/api\/(ai|github\/ai-review)(\/|$)/.test(req.path) ? next() : sanitizeInputMiddleware(req, res, next)));
 
 // ─── 4. HIGH-CONCURRENCY RATE LIMITING & OVERLOAD DEFENSE ────────────────────
 app.use('/api/', globalLimiter);
-app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
-app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/admin/auth/login', authLimiter);
 app.use('/api/ai', aiLimiter);
 
@@ -208,10 +199,10 @@ app.get('/api/health/ready', async (req, res) => {
       cachedDbCheck = {
         ok: !error,
         latencyMs: Date.now() - start,
-        error: error ? error.message : null,
+        error: error ? 'query failed' : null,
       };
     } catch (e) {
-      cachedDbCheck = { ok: false, latencyMs: Date.now() - start, error: e.message };
+      cachedDbCheck = { ok: false, latencyMs: Date.now() - start, error: 'unreachable' };
     }
     lastDbCheckTime = now;
   }
@@ -221,7 +212,7 @@ app.get('/api/health/ready', async (req, res) => {
 });
 
 // System telemetry & metrics endpoint for observability
-app.get('/api/health/metrics', (req, res) => {
+app.get('/api/health/metrics', adminAuthMiddleware, (req, res) => {
   res.json({
     liveness: shutdownManager.getLiveness(),
     cacheStats: cacheService.getStats(),
@@ -230,7 +221,7 @@ app.get('/api/health/metrics', (req, res) => {
 });
 
 // Database & Subsystem Deep Diagnostic Check
-app.get('/api/health/db', async (req, res) => {
+app.get('/api/health/db', adminAuthMiddleware, async (req, res) => {
   const startTime = Date.now();
   try {
     const { supabaseAdmin } = await import('./config/supabase.js');
@@ -297,10 +288,6 @@ app.get('/api/branding', getBrandingConfig);
 app.use('/api/auth', authRoutes);
 app.post('/api/admin/auth/login', adminLogin);
 app.use('/api/admin', adminRoutes);
-// DEV ONLY: promote-me endpoint — only register in non-production
-if (process.env.NODE_ENV !== 'production') {
-  app.use('/api/admin', adminDevRouter);
-}
 
 // Maintenance Mode Middleware
 app.use('/api', (req, res, next) => {
@@ -331,6 +318,13 @@ app.get('/api/security/enclave-status', (req, res) => {
 app.use('/api/users', usersRoutes);
 app.use('/api/teams', teamsRoutes);
 app.use('/api/projects', projectsRoutes);
+app.use('/api/projects/:projectId/workspace', workspaceRoutes);
+app.use('/api/universities', universitiesRoutes);
+app.get('/api/invitations', authMiddleware, listMyInvitations);
+app.post('/api/invitations/:id/:decision', authMiddleware, respondToInvitation);
+app.get('/api/me/work', authMiddleware, getMyWork);
+app.get('/api/portfolio/:id', optionalAuthMiddleware, getPublicPortfolio);
+app.get('/api/search', optionalAuthMiddleware, search);
 app.use('/api/github', githubRoutes); // GitHub Developer Collaboration Core
 app.use('/api/messages', messagesRoutes);
 app.use('/api/notifications', notificationsRoutes);
@@ -343,7 +337,7 @@ app.use('/api', postsRoutes);   // feed, posts, reactions, comments
 app.post('/api/reports', authMiddleware, createReport); // public/student content reporting
 
 // TURN credentials endpoint
-app.get('/api/turn-credentials', async (req, res) => {
+app.get('/api/turn-credentials', authMiddleware, async (req, res) => {
   try {
     if (process.env.METERED_API_KEY) {
       const response = await fetch(`https://${process.env.METERED_DOMAIN || 'projecthive.metered.live'}/api/v1/turn/credentials?apiKey=${process.env.METERED_API_KEY}`);

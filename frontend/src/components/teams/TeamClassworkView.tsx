@@ -1,5 +1,5 @@
-'use client';
-// ─── Team Classwork View (Google Classroom & Canvas Grade) ────────────────────
+﻿'use client';
+// â”€â”€â”€ Team Classwork View (Google Classroom & Canvas Grade) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -36,32 +36,7 @@ interface TeamClassworkViewProps {
   onUpdate: () => void;
 }
 
-const DEFAULT_DELIVERABLES: Deliverable[] = [
-  {
-    id: 'del_1',
-    title: 'Sprint 1: Software Requirements & System Architecture',
-    dueDate: '2026-11-20',
-    rubric: 'Functional/Non-functional specifications, ERD, and C4 Architecture Diagrams.',
-    status: 'submitted',
-    submissionUrl: 'https://github.com/Ti838/Project-Hive',
-    submittedAt: '2026-11-04',
-    score: '96 / 100',
-  },
-  {
-    id: 'del_2',
-    title: 'Sprint 2: MVP Core API & Database Integration',
-    dueDate: '2026-12-05',
-    rubric: 'Working REST & WebSocket endpoints, authentication, and Supabase database schema.',
-    status: 'assigned',
-  },
-  {
-    id: 'del_3',
-    title: 'Final Capstone: Live Production Deployment & Pitch',
-    dueDate: '2026-12-25',
-    rubric: 'Live deployed URL, product demo video, user testing feedback, and pitch deck.',
-    status: 'assigned',
-  },
-];
+const DEFAULT_DELIVERABLES: Deliverable[] = [];
 
 export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }: TeamClassworkViewProps) {
   // Parse coursework data from team.rules
@@ -71,12 +46,12 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         const parsed = typeof team.rules === 'string' ? JSON.parse(team.rules) : team.rules;
         if (parsed && typeof parsed === 'object') {
           return {
-            courseCode: parsed.courseCode || 'CSE470: Software Engineering Capstone',
-            instructor: parsed.instructor || 'Faculty Advisory Panel',
+            courseCode: parsed.courseCode || '',
+            instructor: parsed.instructor || '',
             deliverables: Array.isArray(parsed.deliverables) && parsed.deliverables.length > 0
               ? parsed.deliverables
               : DEFAULT_DELIVERABLES,
-            syllabusUrl: parsed.syllabusUrl || 'https://github.com/Ti838/Project-Hive/blob/main/README.md',
+            syllabusUrl: parsed.syllabusUrl || '',
           };
         }
       } catch {
@@ -84,10 +59,10 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
       }
     }
     return {
-      courseCode: 'CSE470: Software Engineering Capstone',
-      instructor: 'Faculty Advisory Panel',
+      courseCode: '',
+      instructor: '',
       deliverables: DEFAULT_DELIVERABLES,
-      syllabusUrl: 'https://github.com/Ti838/Project-Hive/blob/main/README.md',
+      syllabusUrl: '',
     };
   };
 
@@ -138,7 +113,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         ? {
             ...d,
             status: 'submitted' as const,
-            submissionUrl: submissionUrl.trim() || 'https://github.com/Ti838/Project-Hive',
+            submissionUrl: submissionUrl.trim(),
             submittedAt: new Date().toISOString().split('T')[0],
           }
         : d
@@ -187,7 +162,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
 
   return (
     <div className="space-y-6">
-      {/* ── Google Classroom-Grade Academic Banner ─────────────────────── */}
+      {/* â”€â”€ Google Classroom-Grade Academic Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="surface-glass rounded-3xl p-6 sm:p-8 border border-foreground/10 shadow-xl relative overflow-hidden bg-card/60 backdrop-blur-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -243,7 +218,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                   {data.courseCode}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Instructor: <span className="font-semibold text-foreground/80">{data.instructor}</span> • Team Project Track
+                  Instructor: <span className="font-semibold text-foreground/80">{data.instructor}</span> â€¢ Team Project Track
                 </p>
               </div>
             )}
@@ -268,7 +243,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         </div>
       </div>
 
-      {/* ── Deliverables Section Header & Add Milestone Action ───────────── */}
+      {/* â”€â”€ Deliverables Section Header & Add Milestone Action â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Award className="w-4 h-4 text-primary" />
@@ -286,7 +261,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         )}
       </div>
 
-      {/* ── Deliverables Grid ────────────────────────────────────────────── */}
+      {/* â”€â”€ Deliverables Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="space-y-3.5">
         {deliverables.map((d, index) => {
           const isSubmitted = d.status === 'submitted';
@@ -351,7 +326,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:underline"
                     >
-                      <Link2 className="w-3 h-3" /> View Submitted Artifact ({d.submissionUrl.replace(/^https?:\/\//, '').slice(0, 32)}…)
+                      <Link2 className="w-3 h-3" /> View Submitted Artifact ({d.submissionUrl.replace(/^https?:\/\//, '').slice(0, 32)}â€¦)
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -390,7 +365,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         })}
       </div>
 
-      {/* ── Turn In Submission Modal ────────────────────────────────────── */}
+      {/* â”€â”€ Turn In Submission Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <AnimatePresence>
         {submittingDeliv && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md">
@@ -445,7 +420,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 tap-press transition-all shadow-md"
                 >
-                  {saving ? 'Submitting…' : 'Submit Deliverable'}
+                  {saving ? 'Submittingâ€¦' : 'Submit Deliverable'}
                 </button>
               </div>
             </motion.div>
@@ -453,7 +428,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         )}
       </AnimatePresence>
 
-      {/* ── Add Academic Milestone Modal (Leader Only) ───────────────────── */}
+      {/* â”€â”€ Add Academic Milestone Modal (Leader Only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <AnimatePresence>
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md">
@@ -512,7 +487,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                     rows={3}
                     value={newRubric}
                     onChange={(e) => setNewRubric(e.target.value)}
-                    placeholder="List expected deliverables, architecture guidelines, or rubric checkpoints…"
+                    placeholder="List expected deliverables, architecture guidelines, or rubric checkpointsâ€¦"
                     className="w-full text-xs bg-muted/60 rounded-xl p-3 border border-foreground/10 focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -530,7 +505,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                     disabled={saving}
                     className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 tap-press transition-all shadow-md"
                   >
-                    {saving ? 'Creating…' : 'Create Milestone'}
+                    {saving ? 'Creatingâ€¦' : 'Create Milestone'}
                   </button>
                 </div>
               </form>

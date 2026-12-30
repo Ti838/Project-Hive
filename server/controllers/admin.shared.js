@@ -1,7 +1,7 @@
 // Shared admin controller utilities: runtime flags, search sanitizer, and audit logger.
 
 import { supabaseAdmin } from '../config/supabase.js';
-import { getIo } from '../services/socket.service.js';
+import { ADMIN_ROOM, getIo } from '../services/socket.service.js';
 import { getRealClientIp } from '../utils/ipUtils.js';
 
 export const FLAGS = {
@@ -125,7 +125,7 @@ export function broadcastAdminUpdate(action, details, extra = {}) {
   try {
     const io = getIo();
     if (io) {
-      io.emit('admin:activity', {
+      io.to(ADMIN_ROOM).emit('admin:activity', {
         time: new Date().toISOString(),
         action,
         details,

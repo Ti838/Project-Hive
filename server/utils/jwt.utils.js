@@ -1,15 +1,17 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { keySigner } from '../services/crypto/keySigner.service.js';
 
 /**
  * Generate cryptographically signed Access Token via KeySigner abstraction
  */
-export function generateAccessToken(userId, email, role = 'student') {
+export function generateAccessToken(userId, email, role = 'user', sessionId = undefined) {
   const payload = {
     id: userId,
     email: email,
     role: role,
     type: 'access',
+    ...(sessionId ? { sid: sessionId } : {}),
   };
 
   return keySigner.signAccessToken(payload, {
@@ -20,26 +22,19 @@ export function generateAccessToken(userId, email, role = 'student') {
 /**
  * Generate cryptographically signed Refresh Token via KeySigner abstraction
  */
-export function generateRefreshToken(userId, email) {
+export function generateRefreshToken(userId, email, sessionId = undefined, remember = true) {
   const payload = {
     id: userId,
     email: email,
     type: 'refresh',
+    // Two rotations within the same second must still produce different tokens.
+    jti: crypto.randomUUID(),
+    ...(sessionId ? { sid: sessionId, remember } : {}),
   };
 
   return keySigner.signRefreshToken(payload, {
-    expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '7d',
+    expiresIn: remember ? (process.env.REFRESH_TOKEN_EXPIRES_IN || '7d') : '24h',
   });
-}
-
-/**
- * Generate coordinated Access and Refresh Token pair
- */
-export function generateTokenPair(userId, email, role = 'student') {
-  return {
-    accessToken: generateAccessToken(userId, email, role),
-    refreshToken: generateRefreshToken(userId, email),
-  };
 }
 
 /**
@@ -108,14 +103,19 @@ export function getAuthCookieOptions(type = 'access') {
   return baseOptions;
 }
 
-export function setAuthCookies(res, accessToken, refreshToken) {
+/** Without `remember` the cookies last only until the browser closes. */
+export function setAuthCookies(res, accessToken, refreshToken, { remember = true } = {}) {
+  const options = (type) => {
+    const { maxAge, ...rest } = getAuthCookieOptions(type);
+    return remember ? { ...rest, maxAge } : rest;
+  };
   if (accessToken) {
-    res.cookie('accessToken', accessToken, getAuthCookieOptions('access'));
-    res.cookie('access_token', accessToken, getAuthCookieOptions('access'));
+    res.cookie('accessToken', accessToken, options('access'));
+    res.cookie('access_token', accessToken, options('access'));
   }
   if (refreshToken) {
-    res.cookie('refreshToken', refreshToken, getAuthCookieOptions('refresh'));
-    res.cookie('refresh_token', refreshToken, getAuthCookieOptions('refresh'));
+    res.cookie('refreshToken', refreshToken, options('refresh'));
+    res.cookie('refresh_token', refreshToken, options('refresh'));
   }
 }
 

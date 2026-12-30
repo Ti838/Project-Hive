@@ -1,4 +1,4 @@
-// Admin moderation/telemetry and student support ticket API client endpoints.
+﻿// Admin moderation/telemetry and student support ticket API client endpoints.
 
 import type {
   AdminAuditLog,
@@ -16,6 +16,7 @@ import { request } from './client';
 import type { RemoteBrandingPayload } from '@/lib/brandConfig';
 
 export const adminApi = {
+  getMe: () => request<{ id: string; email: string; role: string; permissions: string[] }>('/admin/me'),
   getStats: () => request<AdminStats>('/admin/stats'),
   getHealth: () => request<AdminHealth>('/admin/health'),
   getSecurityPosture: () =>

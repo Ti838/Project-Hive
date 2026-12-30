@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -23,7 +23,7 @@ import type { Message } from '@/types';
 
 type WorkspaceTab = 'overview' | 'classwork' | 'chat' | 'docs' | 'settings';
 
-const QUICK_EMOJIS = ['😀', '😂', '🔥', '🚀', '👍', '👏', '❤️', '🎉', '💡', '💯', '🤝', '⚡'];
+const QUICK_EMOJIS = ['ðŸ˜€', 'ðŸ˜‚', 'ðŸ”¥', 'ðŸš€', 'ðŸ‘', 'ðŸ‘', 'â¤ï¸', 'ðŸŽ‰', 'ðŸ’¡', 'ðŸ’¯', 'ðŸ¤', 'âš¡'];
 
 export default function TeamWorkspacePage() {
   const params = useParams();
@@ -138,15 +138,46 @@ export default function TeamWorkspacePage() {
   }, [teamId, isMember]);
 
   useEffect(() => {
-    if (!socket.socket || !teamId || !isMember) return;
+    const s = socket.socket;
+    if (!s || !teamId || !isMember) return;
 
-    socket.socket.emit('join:room', { roomId: teamId });
-    socket.socket.emit('join:room', { roomId: `team:${teamId}` });
+    s.emit('join:room', { roomId: teamId });
+
+    const onUpdated = (msg: any) => {
+      if (!msg?.id) return;
+      setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, content: msg.content ?? m.content } : m)));
+    };
+    const onDeleted = (payload: any) => {
+      const id = payload?.id || payload?.messageId;
+      if (!id) return;
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+    };
+    const onRevoked = () => {
+      useAuthStore.getState().logout();
+      router.replace('/login');
+    };
+    const onNotificationsRefresh = () => {
+      window.dispatchEvent(new CustomEvent('notifications:refresh'));
+    };
+    const onProjectChanged = () => {
+      loadTeam();
+    };
+
+    s.on('message:updated', onUpdated);
+    s.on('message:deleted', onDeleted);
+    s.on('session:revoked', onRevoked);
+    s.on('notifications:refresh', onNotificationsRefresh);
+    s.on('project:changed', onProjectChanged);
 
     return () => {
-      socket.socket?.emit('leave:room', { roomId: teamId });
+      s.off('message:updated', onUpdated);
+      s.off('message:deleted', onDeleted);
+      s.off('session:revoked', onRevoked);
+      s.off('notifications:refresh', onNotificationsRefresh);
+      s.off('project:changed', onProjectChanged);
+      s.emit('leave:room', { roomId: teamId });
     };
-  }, [socket.socket, teamId, isMember]);
+  }, [socket.socket, teamId, isMember, loadTeam, router]);
 
   useEffect(() => {
     if (activeTab === 'chat') {
@@ -310,7 +341,7 @@ export default function TeamWorkspacePage() {
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-muted-foreground font-medium">Opening squad workspace…</p>
+          <p className="text-xs text-muted-foreground font-medium">Opening squad workspaceâ€¦</p>
         </div>
       </div>
     );
@@ -432,7 +463,7 @@ export default function TeamWorkspacePage() {
                     <span>{team.leader ? `${team.leader.first_name} ${team.leader.last_name}` : 'Squad Leader'}</span>
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
                   </Link>
-                  <span>·</span>
+                  <span>Â·</span>
                   <span>{memberCount} Active Members</span>
                 </p>
               </div>

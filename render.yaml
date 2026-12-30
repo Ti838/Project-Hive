@@ -1,8 +1,8 @@
-# render.yaml — ProjectHive Deployment on Render.com
+﻿# render.yaml â€” ProjectHive Deployment on Render.com
 # Deploy at: https://dashboard.render.com/select-repo
 
 services:
-  # ─── Backend (Node.js + Socket.IO) ──────────────────────────────────────────
+  # â”€â”€â”€ Backend (Node.js + Socket.IO) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   - type: web
     name: projecthive-backend
     env: node
@@ -16,7 +16,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: 150000
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
@@ -52,4 +52,20 @@ services:
       - key: RATE_LIMIT_WINDOW_MS
         value: 900000
       - key: RATE_LIMIT_MAX_REQUESTS
+        value: 1500
+      - key: TRUST_PROXY_HOPS
+        value: 1
+      - key: CORS_PREVIEW_PATTERN
+        sync: false
+      - key: AI_DAILY_QUOTA
         value: 100
+      - key: GEMINI_MODELS
+        sync: false
+      - key: AI_COMPATIBLE_BASE_URL
+        sync: false
+      - key: AI_COMPATIBLE_API_KEY
+        sync: false
+      - key: AI_COMPATIBLE_MODEL
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false

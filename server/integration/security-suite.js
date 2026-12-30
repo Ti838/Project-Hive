@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ProjectHive Production Security Audit Test Suite
  * Conforms to OWASP ASVS 5.0.0 Level 2 & NIST SP 800-207 Zero-Trust Architecture
  */
@@ -43,6 +43,9 @@ const [{ supabaseAdmin }, { generateAccessToken }, { default: app }] = await Pro
 
 let testServer;
 let baseUrl;
+let testUserId;
+let testSessionId;
+let testUserToken;
 
 before(async () => {
   await new Promise((resolve, reject) => {
@@ -53,9 +56,41 @@ before(async () => {
     });
     testServer.once('error', reject);
   });
+
+  // Create a real user and live session so authMiddleware's live session/ban checks succeed.
+  const email = `sec-suite-${crypto.randomUUID()}@example.test`;
+  const { data: user, error: uErr } = await supabaseAdmin.from('users').insert({
+    email,
+    password_hash: 'not-used-in-token-test',
+    first_name: 'Sec',
+    last_name: 'Tester',
+    role: 'user',
+    is_verified: true,
+    is_banned: false,
+  }).select('id, email, role').single();
+  if (uErr) throw uErr;
+  testUserId = user.id;
+
+  const { data: session, error: sErr } = await supabaseAdmin.from('user_sessions').insert({
+    user_id: user.id,
+    device_category: 'desktop',
+    os_name: 'TestOS',
+    browser_name: 'NodeTest',
+    is_current: true,
+  }).select('id').single();
+  if (sErr) throw sErr;
+  testSessionId = session.id;
+
+  testUserToken = generateAccessToken(user.id, user.email, user.role, session.id);
 });
 
 after(async () => {
+  if (testSessionId) {
+    await supabaseAdmin.from('user_sessions').delete().eq('id', testSessionId);
+  }
+  if (testUserId) {
+    await supabaseAdmin.from('users').delete().eq('id', testUserId);
+  }
   if (testServer) {
     if (typeof testServer.closeAllConnections === 'function') {
       testServer.closeAllConnections();
@@ -65,18 +100,8 @@ after(async () => {
 });
 
 test('Security integration — non-admin users are blocked from admin routes', async () => {
-  // Test calling admin endpoint with non-admin token
-  const studentPayload = {
-    id: 'student-fake-id-999',
-    email: 'normalstudent@projecthive.app',
-    role: 'student',
-  };
-  const studentToken = generateAccessToken(studentPayload.id, studentPayload.email, studentPayload.role);
-
   const res = await fetch(`${baseUrl}/api/admin/security/posture`, {
-    headers: {
-      'Authorization': `Bearer ${studentToken}`,
-    },
+    headers: { 'Authorization': `Bearer ${testUserToken}` },
   });
 
   assert.equal(res.status, 403, 'Non-admin token must receive HTTP 403 Forbidden on admin routes');
@@ -91,30 +116,18 @@ test('Security integration — protected endpoints reject unauthenticated reques
 
 test('Security integration — users cannot delete another user account', async () => {
   const victimId = '00000000-0000-0000-0000-000000000002';
-  const attackerPayload = {
-    id: '00000000-0000-0000-0000-000000000001',
-    email: 'attacker@projecthive.app',
-    role: 'student',
-  };
-  const attackerToken = generateAccessToken(attackerPayload.id, attackerPayload.email, attackerPayload.role);
-
-  // Attacker attempts to delete victim's account
   const res = await fetch(`${baseUrl}/api/users/${victimId}`, {
     method: 'DELETE',
-    headers: {
-      'Authorization': `Bearer ${attackerToken}`,
-    },
+    headers: { 'Authorization': `Bearer ${testUserToken}` },
   });
 
   assert.equal(res.status, 403, 'User attempting to delete another user account must receive 403 Forbidden');
 });
 
 test('Security integration — search safely handles SQL-like input', async () => {
-  // Attempt filter manipulation on search
   const maliciousSearch = "'; DROP TABLE users; --";
   const res = await fetch(`${baseUrl}/api/users/search?q=${encodeURIComponent(maliciousSearch)}`);
 
-  // Endpoint should safely return 200 without executing injection
   assert.equal(res.status, 200, 'Search input with SQL injection payload must be safely handled');
   const data = await res.json();
   assert.ok(data && (Array.isArray(data.users) || Array.isArray(data)), 'Sanitized response must return safe array');

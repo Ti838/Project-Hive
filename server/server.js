@@ -5,10 +5,13 @@ import Redis from 'ioredis';
 import { createAdapter } from '@socket.io/redis-adapter';
 
 import app from './app.js';
+import { emailConfigured } from './services/email.service.js';
 import { connectDB } from './config/db.js';
 import { initializeGemini } from './config/gemini.js';
 import { socketAuthMiddleware } from './middleware/socketAuth.js';
 import { supabaseAdmin } from './config/supabase.js';
+import { isAllowedOrigin } from './config/origins.js';
+import { startNotificationWorkers } from './services/notification.service.js';
 import { shutdownManager } from './utils/shutdownManager.js';
 import {
   closeLunaCallStreams,
@@ -24,14 +27,14 @@ import {
   handleLeaveRoom,
   handleSendMessage,
   handleTyping,
+  handleWhiteboard,
   handleCallInitiate,
-  handleCallAccept,
-  handleCallDecline,
-  handleCallHangup,
+  relayCallEvent,
   handleGroupCallInitiate,
   handleMessageReact,
   handleMessageRead,
   handleMessageDelivered,
+  safely,
 } from './services/socket.service.js';
 
 // ─── PROCESS CRASH SHIELD ───────────────────────────────────────────────────
@@ -105,26 +108,11 @@ async function startServer() {
     server.headersTimeout = 35000;    // 35s headers timeout
     server.keepAliveTimeout = 65000;  // 65s keep-alive (safely exceeds reverse proxy timeouts)
 
-    // Allowed CORS origins
-    const allowedOrigins = [
-      'http://localhost:3000',
-      'http://localhost:5000',
-      'http://localhost:5500',
-      'http://127.0.0.1:3000',
-      'http://127.0.0.1:5000',
-      'http://127.0.0.1:5500',
-      process.env.CLIENT_URL,
-      process.env.FRONTEND_URL,
-      process.env.FRONTEND_URL_PROD,
-    ].filter(Boolean);
-
     // Socket.IO
     const io = new Server(server, {
       cors: {
         origin: (origin, callback) => {
-          if (!origin) return callback(null, true);
-          const ok = allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin);
-          if (ok) callback(null, true);
+          if (!origin || isAllowedOrigin(origin)) callback(null, true);
           else callback(new Error('Socket CORS blocked: ' + origin));
         },
         credentials: true,
@@ -132,7 +120,8 @@ async function startServer() {
       transports: ['websocket', 'polling'],
       pingTimeout: 60000,
       pingInterval: 25000,
-      maxHttpBufferSize: 1e6, // 1MB event payload limit to prevent event-loop choking
+      maxHttpBufferSize: 1e6, // larger media goes through REST
+      connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000, skipMiddlewares: false },
     });
 
     // Register with graceful shutdown manager
@@ -164,41 +153,32 @@ async function startServer() {
 
     io.on('connection', (socket) => {
       console.log('[ProjectHive] 🔌 User connected:', socket.userId, '| Socket:', socket.id);
-      registerUserSocket(socket);
+      const on = (event, handler) => socket.on(event, safely(socket, handler));
+      registerUserSocket(socket).catch((err) => console.error('[Socket] Registration failed:', err.message));
 
-      socket.on('join:room',   (data) => handleJoinRoom(socket, data));
-      socket.on('leave:room',  ()     => handleLeaveRoom(socket));
-      socket.on('message:send',(data) => handleSendMessage(socket, io, data));
-      socket.on('typing:start',(data) => handleTyping(socket, io, { ...data, isTyping: true }));
-      socket.on('typing:stop', (data) => handleTyping(socket, io, { ...data, isTyping: false }));
-      socket.on('message:react', (data) => handleMessageReact(socket, io, data));
-      socket.on('message:read',  (data) => handleMessageRead(socket, io, data));
-      socket.on('message:ack_delivered', (data) => handleMessageDelivered(socket, io, data));
-      socket.on('message:delivered',     (data) => handleMessageDelivered(socket, io, data));
+      on('join:room', (data) => handleJoinRoom(socket, data));
+      on('leave:room', (data) => handleLeaveRoom(socket, data));
+      on('message:send', (data) => handleSendMessage(socket, data));
+      on('typing:start', (data) => handleTyping(socket, data, true));
+      on('typing:stop', (data) => handleTyping(socket, data, false));
+      on('message:react', (data) => handleMessageReact(socket, data));
+      on('message:read', (data) => handleMessageRead(socket, data));
+      on('message:ack_delivered', (data) => handleMessageDelivered(socket, data));
+      on('message:delivered', (data) => handleMessageDelivered(socket, data));
 
       // On-demand Luna interpretation streams for opted-in call participants.
-      socket.on('luna:stream:start', (data) => {
-        startLunaCallStream(socket, data).catch((error) => {
-          console.error('[Luna] Could not start call stream:', error.message);
-        });
-      });
-      socket.on('luna:stream:audio', (data) => sendLunaCallAudio(socket, data));
-      socket.on('luna:stream:stop', (data) => stopLunaCallStream(socket, data));
-      
-      // Video Call Events
-      socket.on('call:initiate', (data) => handleCallInitiate(socket, data));
-      socket.on('call:accept',   (data) => handleCallAccept(socket, data));
-      socket.on('call:decline',  (data) => handleCallDecline(socket, data));
-      socket.on('call:hangup',   (data) => handleCallHangup(socket, data));
-      socket.on('call:group',    (data) => handleGroupCallInitiate(socket, data));
+      on('luna:stream:start', async (data) => { await startLunaCallStream(socket, data); });
+      on('luna:stream:audio', async (data) => { sendLunaCallAudio(socket, data); });
+      on('luna:stream:stop', async (data) => { stopLunaCallStream(socket, data); });
 
-      // Whiteboard Events
-      socket.on('whiteboard:draw',  (data) => {
-        if (socket.roomId) socket.to(socket.roomId).emit('whiteboard:draw', data);
-      });
-      socket.on('whiteboard:clear', () => {
-        if (socket.roomId) socket.to(socket.roomId).emit('whiteboard:clear');
-      });
+      on('call:initiate', (data) => handleCallInitiate(socket, data));
+      on('call:accept', (data) => relayCallEvent(socket, data, 'call:accepted'));
+      on('call:decline', (data) => relayCallEvent(socket, data, 'call:declined'));
+      on('call:hangup', (data) => relayCallEvent(socket, data, 'call:hungup'));
+      on('call:group', (data) => handleGroupCallInitiate(socket, data));
+
+      on('whiteboard:draw', (data) => handleWhiteboard(socket, 'whiteboard:draw', data));
+      on('whiteboard:clear', () => handleWhiteboard(socket, 'whiteboard:clear'));
 
       socket.on('disconnect', (reason) => {
         closeLunaCallStreams(socket);
@@ -214,7 +194,8 @@ async function startServer() {
       console.log(`[ProjectHive] 🌐 API:       http://localhost:${PORT}/api`);
       console.log(`[ProjectHive] 🔌 Socket.IO: ws://localhost:${PORT}`);
       console.log(`[ProjectHive] 🗄️  Database:  Supabase PostgreSQL`);
-      console.log(`[ProjectHive] 📧 Email:     Brevo SMTP\n`);
+      console.log(`[ProjectHive] 📧 Email:     ${emailConfigured() ? 'configured' : 'NOT CONFIGURED - no email will be sent'}\n`);
+      startNotificationWorkers();
 
       // Clean up any stale online statuses from previous server run
       try {

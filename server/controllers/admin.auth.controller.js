@@ -1,13 +1,14 @@
-// ── Admin Authentication Controller ─────────────────────────────────────────
+﻿// â”€â”€ Admin Authentication Controller â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Industrial-level: Admin credentials live ONLY in .env, not in the DB.
 // Regular users can NEVER log in through this endpoint.
-// Admin does NOT need a user account — fully independent auth system.
+// Admin does NOT need a user account â€” fully independent auth system.
 import crypto from 'crypto';
 import bcryptjs from 'bcryptjs';
 import { keySigner } from '../services/crypto/keySigner.service.js';
 import { supabaseAdmin } from '../config/supabase.js';
+import { startSession } from '../services/session.service.js';
 
-// ── Brute-force rate limiter for admin login ─────────────────────────────────
+// â”€â”€ Brute-force rate limiter for admin login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const loginAttempts = new Map();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
@@ -44,7 +45,7 @@ export async function adminLogin(req, res) {
     // Brute-force protection
     const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
     if (!checkAdminLoginRate(ip)) {
-      console.warn('[Admin] ⚠️ Rate limited admin login from IP:', ip);
+      console.warn('[Admin] âš ï¸ Rate limited admin login from IP:', ip);
       return res.status(429).json({ error: 'Too many login attempts. Try again in 15 minutes.' });
     }
 
@@ -70,10 +71,10 @@ export async function adminLogin(req, res) {
       loginAttempts.delete(ip);
       const token = keySigner.signAccessToken(
         { id: 'admin', email: ADMIN_EMAIL, role: 'admin', type: 'admin_access' },
-        { expiresIn: '4h' }
+        { expiresIn: process.env.ADMIN_JWT_EXPIRES_IN || '24h' }
       );
 
-      console.log('[Admin] 👑 Root Admin logged in:', ADMIN_EMAIL);
+      console.log('[Admin] ðŸ‘‘ Root Admin logged in:', ADMIN_EMAIL);
 
       const isProd = process.env.NODE_ENV === 'production';
       res.cookie('accessToken', token, {
@@ -81,7 +82,7 @@ export async function adminLogin(req, res) {
         secure: isProd,
         sameSite: isProd ? 'none' : 'lax',
         path: '/',
-        maxAge: 4 * 60 * 60 * 1000,
+        maxAge: 24 * 60 * 60 * 1000,
       });
 
       const adminUser = {
@@ -125,27 +126,15 @@ export async function adminLogin(req, res) {
     );
 
     if (!dbPasswordOk) {
-      console.warn('[Admin] ❌ Failed admin login attempt for:', email);
+      console.warn('[Admin] âŒ Failed admin login attempt for:', email);
       return res.status(401).json({ error: 'Invalid admin credentials.' });
     }
 
     loginAttempts.delete(ip);
 
-    const token = keySigner.signAccessToken(
-      { id: dbUser.id, email: dbUser.email, role: dbUser.role, type: 'admin_access' },
-      { expiresIn: '4h' }
-    );
+    const { accessToken: token, refreshToken } = await startSession(req, res, dbUser, { remember: true });
 
-    console.log('[Admin] 👑 DB Admin logged in:', dbUser.email);
-
-    const isProd = process.env.NODE_ENV === 'production';
-    res.cookie('accessToken', token, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
-      path: '/',
-      maxAge: 4 * 60 * 60 * 1000,
-    });
+    console.log('[Admin] ðŸ‘‘ DB Admin logged in:', dbUser.email);
 
     const adminUser = {
       id: dbUser.id,
@@ -165,7 +154,7 @@ export async function adminLogin(req, res) {
       message: 'Admin login successful.',
       token,
       accessToken: token,
-      refreshToken: token,
+      refreshToken,
       user: adminUser,
       admin: adminUser,
     });

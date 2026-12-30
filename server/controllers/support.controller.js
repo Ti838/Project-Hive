@@ -1,8 +1,22 @@
 // Student helpline & safety report controller: support tickets, replies, and content reports.
 
 import { supabaseAdmin } from '../config/supabase.js';
-import { getIo, broadcastNotification } from '../services/socket.service.js';
+import { ADMIN_ROOM, getIo } from '../services/socket.service.js';
+import { can } from '../authz/permissions.js';
+import { notify } from '../services/notification.service.js';
 import { sanitizeSearch } from './admin.shared.js';
+
+/** Internal staff notes live in the same thread, so strip them from anything sent to the ticket owner. */
+const withoutNotes = (ticket) => ({ ...ticket, messages: (Array.isArray(ticket.messages) ? ticket.messages : []).filter((m) => !m.is_internal) });
+
+/** Measured from the threads themselves; null until staff have answered at least one ticket. */
+function averageFirstResponseHours(tickets) {
+  const times = tickets.map((t) => {
+    const reply = (Array.isArray(t.messages) ? t.messages : []).find((m) => m.sender_role === 'admin' && !m.is_internal);
+    return reply ? (new Date(reply.created_at) - new Date(t.created_at)) / 3_600_000 : null;
+  }).filter((h) => h !== null && h >= 0);
+  return times.length ? Math.round((times.reduce((a, b) => a + b, 0) / times.length) * 10) / 10 : null;
+}
 
 /**
  * ── Helper to format Ticket Reference (e.g. PH-2026-004128) ───────────────
@@ -30,13 +44,13 @@ export async function getUserTickets(req, res) {
       .order('updated_at', { ascending: false });
 
     if (error) {
-      console.warn('Fallback: support_tickets query error', error.message);
-      return res.json({ tickets: [] });
+      throw error;
     }
 
-    res.json({ tickets: tickets || [] });
+    res.json({ tickets: tickets.map(withoutNotes) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -46,7 +60,8 @@ export async function getUserTickets(req, res) {
 export async function createTicket(req, res) {
   try {
     const userId = req.user.id;
-    const { subject, category = 'General', description, priority = 'normal', relatedTeamId, relatedProjectId } = req.body;
+    const { subject, category = 'General', description, relatedTeamId, relatedProjectId } = req.body;
+    const priority = ['low', 'normal', 'medium', 'high', 'urgent'].includes(req.body.priority) ? req.body.priority : 'normal';
 
     if (!subject || !description) {
       return res.status(400).json({ error: 'Subject and description are required' });
@@ -69,6 +84,7 @@ export async function createTicket(req, res) {
       category,
       priority,
       status: 'Open',
+      description: String(description).slice(0, 10_000),
       messages: [initialMessage],
       related_team_id: relatedTeamId || null,
       related_project_id: relatedProjectId || null,
@@ -83,16 +99,16 @@ export async function createTicket(req, res) {
       .single();
 
     if (error) {
-      console.warn('Supabase insert fallback:', error.message);
-      return res.status(201).json({ ticket: { ...newTicket, id: 'temp_' + Date.now() } });
+      console.error('[Support] Ticket could not be saved:', error.message);
+      return res.status(503).json({ error: 'Your ticket could not be saved. Please try again.' });
     }
 
     // Emit realtime socket event for both admin and client
-    const io = getIo() || (typeof global !== 'undefined' ? global.io : null);
+    const io = getIo();
     if (io) {
-      io.emit('support:new_ticket', data);
-      io.emit('admin:reload', { section: 'support' });
-      io.emit('admin:notification', {
+      io.to(ADMIN_ROOM).emit('support:new_ticket', data);
+      io.to(ADMIN_ROOM).emit('admin:reload', { section: 'support' });
+      io.to(ADMIN_ROOM).emit('admin:notification', {
         type: 'support',
         title: 'New Support Ticket',
         message: `Ticket #${data.ticket_number || ticketNumber}: ${data.subject}`,
@@ -102,7 +118,8 @@ export async function createTicket(req, res) {
 
     res.status(201).json({ ticket: data });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -112,13 +129,13 @@ export async function createTicket(req, res) {
 export async function getTicketById(req, res) {
   try {
     const userId = req.user.id;
-    const role = req.user.role;
+    const staff = can(req.user, 'tickets.manage');
     const { id } = req.params;
 
     let query = supabaseAdmin.from('support_tickets').select('*').eq('id', id);
 
     // Normal users can ONLY view their own tickets
-    if (role !== 'admin') {
+    if (!staff) {
       query = query.eq('user_id', userId);
     }
 
@@ -129,13 +146,14 @@ export async function getTicketById(req, res) {
     }
 
     // Filter out internal notes for non-admin users
-    if (role !== 'admin' && Array.isArray(ticket.messages)) {
+    if (!staff && Array.isArray(ticket.messages)) {
       ticket.messages = ticket.messages.filter(m => !m.is_internal);
     }
 
     res.json({ ticket });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -191,11 +209,11 @@ export async function replyToTicket(req, res) {
       return res.status(500).json({ error: updateErr.message });
     }
 
-    const io = getIo() || (typeof global !== 'undefined' ? global.io : null);
+    const io = getIo();
     if (io) {
-      io.emit(`support:ticket:${id}`, newMessage);
-      io.emit('support:admin_update', { ticketId: id, status: 'Waiting for Admin' });
-      io.emit('admin:notification', {
+      io.to(ADMIN_ROOM).emit(`support:ticket:${id}`, newMessage);
+      io.to(ADMIN_ROOM).emit('support:admin_update', { ticketId: id, status: 'Waiting for Admin' });
+      io.to(ADMIN_ROOM).emit('admin:notification', {
         type: 'support_reply',
         title: 'New Support Ticket Reply',
         message: `User replied on Ticket #${ticket.ticket_number || id}`,
@@ -203,9 +221,10 @@ export async function replyToTicket(req, res) {
       });
     }
 
-    res.json({ ticket: updated, message: newMessage });
+    res.json({ ticket: withoutNotes(updated), message: newMessage });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -234,7 +253,8 @@ export async function resolveUserTicket(req, res) {
 
     res.json({ message: 'Ticket closed successfully', ticket: data });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -274,13 +294,13 @@ export async function getAdminTickets(req, res) {
     const { data: tickets, error } = await query;
 
     if (error) {
-      console.warn('Fallback admin tickets query:', error.message);
-      return res.json({ tickets: [] });
+      throw error;
     }
 
     res.json({ tickets: tickets || [] });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -291,17 +311,9 @@ export async function getSupportStats(req, res) {
   try {
     const { data: tickets, error } = await supabaseAdmin
       .from('support_tickets')
-      .select('id, status, priority, created_at, updated_at');
+      .select('id, status, priority, created_at, updated_at, messages');
 
-    if (error || !tickets) {
-      return res.json({
-        total: 0,
-        open: 0,
-        waitingAdmin: 0,
-        resolved: 0,
-        avgResponseHours: 1.2
-      });
-    }
+    if (error) throw error;
 
     const total = tickets.length;
     const open = tickets.filter(t => t.status === 'Open' || t.status === 'In Progress').length;
@@ -313,10 +325,11 @@ export async function getSupportStats(req, res) {
       open,
       waitingAdmin,
       resolved,
-      avgResponseHours: 1.4
+      avgResponseHours: averageFirstResponseHours(tickets),
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -373,40 +386,25 @@ export async function replyAdminTicket(req, res) {
     }
 
     // Broadcast real-time ticket messages and user notifications
-    const io = getIo() || (typeof global !== 'undefined' ? global.io : null);
+    const io = getIo();
     if (io) {
-      if (!isInternal) {
-        io.emit(`support:ticket:${id}`, newMessage);
-      }
-      io.emit('support:admin_update', { ticketId: id, status: statusToApply });
+      io.to(ADMIN_ROOM).emit(`support:ticket:${id}`, newMessage);
+      if (!isInternal) io.to(`user_${ticket.user_id}`).emit(`support:ticket:${id}`, newMessage);
+      io.to(ADMIN_ROOM).emit('support:admin_update', { ticketId: id, status: statusToApply });
     }
 
     // Persist real-time notification for the user
     if (!isInternal && ticket.user_id) {
-      try {
-        const notifPayload = {
-          user_id: ticket.user_id,
-          type: 'system',
-          title: 'Support Ticket Update',
-          message: `Admin replied to your ticket #${ticket.ticket_number || id}`,
-          data: { ticketId: id, ticketNumber: ticket.ticket_number },
-          is_read: false,
-          created_at: new Date().toISOString(),
-        };
-        const { data: createdNotif } = await supabaseAdmin
-          .from('notifications')
-          .insert(notifPayload)
-          .select()
-          .single();
-        broadcastNotification(io, ticket.user_id, createdNotif || notifPayload);
-      } catch {
-        /* non-fatal notification */
-      }
+      await notify({
+        userId: ticket.user_id, type: 'system', title: 'Support ticket update',
+        message: `Support replied to your ticket #${ticket.ticket_number || id}`, link: '/help', data: { ticketId: id, ticketNumber: ticket.ticket_number }, eventKey: `ticket:${newMessage.id}`,
+      });
     }
 
     res.json({ ticket: updated, message: newMessage });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 
@@ -434,13 +432,15 @@ export async function updateAdminTicketStatus(req, res) {
       return res.status(500).json({ error: error.message });
     }
 
-    if (global.io) {
-      global.io.emit('support:admin_update', { ticketId: id, ...updates });
+    const io = getIo();
+    if (io) {
+      io.to(ADMIN_ROOM).emit('support:admin_update', { ticketId: id, ...updates });
     }
 
     res.json({ message: 'Ticket updated successfully', ticket: data });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Support]', err.message);
+    res.status(500).json({ error: 'Support is temporarily unavailable. Please try again.' });
   }
 }
 

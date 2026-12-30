@@ -1,6 +1,7 @@
 // People discovery controller: directory filters, peer recommendations, and global search.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { LISTED_STATUSES } from '../authz/projects.js';
 import { getFlags } from './admin.shared.js';
 import { computeRelationshipState, getMutualFriends } from './friends.controller.js';
 import { sanitizeSearch, toClient } from './users.shared.js';
@@ -36,14 +37,15 @@ export async function listUsers(req, res, next) {
     let q = supabaseAdmin
       .from('users')
       .select(`
-        id, first_name, last_name, email, avatar, banner_image, avatar_color, bio,
+        id, first_name, last_name, avatar, banner_image, avatar_color, bio,
         university, major, year_of_study, status, hours_per_week, github, linkedin,
         portfolio, role, is_verified, is_public, completion_percentage, online_status,
         last_seen, created_at,
         skills
       `, { count: 'exact' })
       .eq('is_banned', false)
-      .or('role.is.null,and(role.neq.admin,role.neq.super_admin)');
+      .eq('is_public', true)
+      .in('role', ['user', 'mentor', 'university_admin']);
 
     if (getFlags().emailVerification) {
       q = q.eq('is_verified', true);
@@ -85,7 +87,8 @@ export async function listUsers(req, res, next) {
     if (skillNeedle) {
       const { data: candidates, error } = await q
         .order('online_status', { ascending: false })
-        .order('last_seen', { ascending: false });
+        .order('last_seen', { ascending: false })
+        .limit(1000);
 
       if (error) throw error;
 
@@ -169,14 +172,15 @@ export async function getRecommendedUsers(req, res, next) {
     let q = supabaseAdmin
       .from('users')
       .select(`
-        id, first_name, last_name, email, avatar, banner_image, avatar_color, bio,
+        id, first_name, last_name, avatar, banner_image, avatar_color, bio,
         university, major, year_of_study, status, hours_per_week, github, linkedin,
         portfolio, role, is_verified, is_public, completion_percentage, online_status,
         last_seen, created_at,
         skills
       `)
       .eq('is_banned', false)
-      .or('role.is.null,and(role.neq.admin,role.neq.super_admin)')
+      .eq('is_public', true)
+      .in('role', ['user', 'mentor', 'university_admin'])
       .neq('id', requesterId)
       .limit(40);
 
@@ -185,7 +189,9 @@ export async function getRecommendedUsers(req, res, next) {
     }
 
     if (me.university) {
-      q = q.or(`university.eq.${me.university},major.eq.${me.major || ''}`);
+      // Quoted, because names contain commas and brackets that would break the filter.
+      const quote = (v) => `"${String(v || '').replace(/["\\]/g, '')}"`;
+      q = q.or(`university.eq.${quote(me.university)},major.eq.${quote(me.major)}`);
     }
 
     const { data: candidates } = await q
@@ -236,65 +242,27 @@ export async function searchUsers(req, res, next) {
   return listUsers(req, res, next);
 }
 
+/** Quick results for the command palette. Same visibility rules as GET /api/search. */
 export async function globalSearch(req, res, next) {
   try {
-    const { q } = req.query;
-    if (!q || !q.trim()) {
-      return res.json({ users: [], teams: [], projects: [], posts: [] });
-    }
-    const queryStr = q.trim();
-
-    const [usersRes, teamsRes, projectsRes, postsRes] = await Promise.all([
-      supabaseAdmin.from('users')
-        .select('id, first_name, last_name, avatar, avatar_color, university')
-        .eq('is_public', true)
-        .eq('is_banned', false)
-        .or(`first_name.ilike.%${sanitizeSearch(queryStr)}%,last_name.ilike.%${sanitizeSearch(queryStr)}%,university.ilike.%${sanitizeSearch(queryStr)}%`)
-        .limit(5).then(r => r, () => ({ data: [] })),
-      supabaseAdmin.from('teams')
-        .select('id, name, category, description')
-        .or(`name.ilike.%${sanitizeSearch(queryStr)}%,category.ilike.%${sanitizeSearch(queryStr)}%,description.ilike.%${sanitizeSearch(queryStr)}%`)
-        .limit(5).then(r => r, () => ({ data: [] })),
-      supabaseAdmin.from('projects')
-        .select('id, title, category, description')
-        .or(`title.ilike.%${sanitizeSearch(queryStr)}%,category.ilike.%${sanitizeSearch(queryStr)}%,description.ilike.%${sanitizeSearch(queryStr)}%`)
-        .limit(5).then(r => r, () => ({ data: [] })),
-      supabaseAdmin.from('posts')
-        .select('id, content, post_type')
-        .ilike('content', `%${sanitizeSearch(queryStr)}%`)
-        .limit(5).then(r => r, () => ({ data: [] })),
+    const q = sanitizeSearch(req.query.q);
+    if (!q) return res.json({ users: [], teams: [], projects: [], posts: [] });
+    const [users, teams, projects, posts] = await Promise.all([
+      supabaseAdmin.from('users').select('id, first_name, last_name, avatar, avatar_color, university').eq('is_public', true).eq('is_banned', false)
+        .in('role', ['user', 'mentor', 'university_admin']).or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,university.ilike.%${q}%`).limit(5),
+      supabaseAdmin.from('teams').select('id, name, category').eq('is_open', true).or(`name.ilike.%${q}%,category.ilike.%${q}%`).limit(5),
+      supabaseAdmin.from('projects').select('id, title, category').eq('visibility', 'public').is('deleted_at', null).in('status', LISTED_STATUSES)
+        .or(`title.ilike.%${q}%,category.ilike.%${q}%`).limit(5),
+      supabaseAdmin.from('posts').select('id, content, post_type').ilike('content', `%${q}%`).limit(5),
     ]);
-
-    res.json({
-      users: (usersRes.data || []).map(u => ({
-        id: u.id,
-        title: `${u.first_name || ''} ${u.last_name || ''}`.trim(),
-        subtitle: u.university || 'Student',
-        avatar: u.avatar,
-        avatarColor: u.avatar_color,
-        type: 'user',
-      })),
-      teams: (teamsRes.data || []).map(t => ({
-        id: t.id,
-        title: t.name,
-        subtitle: t.category || 'Team',
-        type: 'team',
-      })),
-      projects: (projectsRes.data || []).map(p => ({
-        id: p.id,
-        title: p.title,
-        subtitle: p.category || 'Project',
-        type: 'project',
-      })),
-      posts: (postsRes.data || []).map(po => ({
-        id: po.id,
-        title: po.content ? (po.content.substring(0, 50) + '...') : 'Post',
-        subtitle: po.post_type || 'General',
-        type: 'post',
-      })),
+    const rows = [users, teams, projects, posts].map(({ data, error }) => { if (error) throw error; return data; });
+    return res.json({
+      users: rows[0].map((u) => ({ id: u.id, title: `${u.first_name} ${u.last_name}`.trim(), subtitle: u.university || 'Student', avatar: u.avatar, avatarColor: u.avatar_color, type: 'user' })),
+      teams: rows[1].map((t) => ({ id: t.id, title: t.name, subtitle: t.category || 'Team', type: 'team' })),
+      projects: rows[2].map((p) => ({ id: p.id, title: p.title, subtitle: p.category || 'Project', type: 'project' })),
+      posts: rows[3].map((p) => ({ id: p.id, title: (p.content || 'Post').slice(0, 60), subtitle: p.post_type || 'Post', type: 'post' })),
     });
   } catch (err) {
-    console.error('[ProjectHive] Global search error:', err);
-    next(err);
+    return next(err);
   }
 }

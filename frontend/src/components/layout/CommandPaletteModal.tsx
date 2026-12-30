@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -194,7 +194,7 @@ export function CommandPaletteModal({
                         <button
                           key={t.id}
                           type="button"
-                          onClick={() => onSelect(`/teams`)}
+                          onClick={() => onSelect(`/teams/${t.id}`)}
                           className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs hover:bg-accent/70 transition-colors text-left tap-press cursor-pointer group"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -226,7 +226,7 @@ export function CommandPaletteModal({
                         <button
                           key={p.id}
                           type="button"
-                          onClick={() => onSelect(`/showcase`)}
+                          onClick={() => onSelect(`/projects/${p.id}`)}
                           className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs hover:bg-accent/70 transition-colors text-left tap-press cursor-pointer group"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -261,12 +261,20 @@ export function CommandPaletteModal({
                   </div>
                   {[
                     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                    { href: '/search', label: 'Global Search', icon: Search },
                     { href: '/feed', label: 'Feed & Campus Updates', icon: Rss },
                     { href: '/messages', label: 'Real-time Chat & Direct Messages', icon: MessageSquare },
+                    { href: '/projects/mine', label: 'My Projects & Trash', icon: FolderKanban },
+                    { href: '/projects/new', label: 'Create New Project', icon: FolderKanban },
+                    { href: '/invitations', label: 'Invitations & Applications', icon: Users },
+                    { href: '/universities', label: 'University Directory', icon: GraduationCap },
+                    { href: '/university', label: 'My University & Verification', icon: GraduationCap },
                     { href: '/people', label: 'Students & Peer Discovery', icon: Users },
                     { href: '/teams', label: 'Teams & Project Squads', icon: Building2 },
                     { href: '/showcase', label: 'Project Showcase', icon: FolderKanban },
+                    { href: '/mentor', label: 'Mentor & My Work Dashboard', icon: Star },
                     { href: '/generator', label: 'Hive AI Studio', icon: Sparkles },
+                    { href: '/ai-history', label: 'AI Conversation History', icon: Sparkles },
                   ].map(({ href, label, icon: Icon }) => (
                     <button
                       key={href}

@@ -1,14 +1,15 @@
-{
+﻿{
   "name": "projecthive-backend",
   "version": "2.0.0",
-  "description": "ProjectHive Backend — Supabase + Socket.IO + Resend + Cloudflare Turnstile",
+  "description": "ProjectHive Backend â€” Supabase + Socket.IO + Resend + Cloudflare Turnstile",
   "main": "server.js",
   "type": "module",
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test",
+    "test": "node --test test/unit/*.test.js",
     "test:integration": "node --test integration/security-suite.js",
+    "test:integration:local": "node --test integration/migration.test.js integration/platform.test.js",
     "lint": "eslint ."
   },
   "keywords": [
@@ -23,7 +24,6 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.21.0",
     "@socket.io/redis-adapter": "^8.1.2",
     "@supabase/supabase-js": "^2.108.1",
     "bcryptjs": "^2.4.3",
@@ -40,9 +40,12 @@
     "nodemailer": "^10.3.1",
     "qs": "^6.17.1",
     "socket.io": "^4.7.2",
-    "ws": "^8.23.2"
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "eslint": "^8.55.0"
+    "embedded-postgres": "^19.0.0-beta.20",
+    "eslint": "^8.55.0",
+    "pg": "^8.23.1"
   }
 }

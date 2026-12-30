@@ -1,5 +1,5 @@
-'use client';
-// ─── OAuth Callback Handler ───────────────────────────────────────────────────
+﻿'use client';
+// â”€â”€â”€ OAuth Callback Handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -62,44 +62,7 @@ function AuthCallbackContent() {
           const refreshToken = hashParams.get('refresh_token');
 
           if (accessToken) {
-            // Helper to extract JWT payload without requiring client-side Supabase keys
-            let email = '';
-            let googleId = '';
-            let firstName = 'User';
-            let lastName = '';
-            let avatar: string | null = null;
-
-            try {
-              const base64Url = accessToken.split('.')[1];
-              if (base64Url) {
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                const jsonPayload = decodeURIComponent(
-                  atob(base64)
-                    .split('')
-                    .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-                    .join('')
-                );
-                const payload = JSON.parse(jsonPayload);
-                email = payload.email || '';
-                googleId = payload.sub || '';
-                const meta = payload.user_metadata || {};
-                const fullName = meta.full_name || meta.name || '';
-                firstName = meta.first_name || meta.given_name || fullName.split(' ')[0] || 'User';
-                lastName = meta.last_name || meta.family_name || fullName.split(' ').slice(1).join(' ') || '';
-                avatar = meta.avatar_url || meta.picture || null;
-              }
-            } catch (jwtErr) {
-              console.warn('[OAuth] Could not parse JWT client-side:', jwtErr);
-            }
-
-            const res = await api.auth.googleCallback({
-              email,
-              googleId,
-              firstName,
-              lastName,
-              avatar,
-              supabaseAccessToken: accessToken,
-            });
+            const res = await api.auth.oauthCallback(accessToken);
 
             if (!active) return;
             if (res.ok && res.accessToken && res.user) {
@@ -162,14 +125,14 @@ function AuthCallbackContent() {
       </div>
 
       <h1 className="text-2xl font-bold tracking-tight">
-        {status === 'loading' && 'Authenticating with Hive…'}
+        {status === 'loading' && 'Authenticating with Hiveâ€¦'}
         {status === 'success' && 'Signed In Successfully!'}
         {status === 'error' && 'Authentication Failed'}
       </h1>
 
       <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
         {status === 'loading' && 'Please wait while we verify your credentials and initialize your session.'}
-        {status === 'success' && `Welcome back! Redirecting you to your ${BRAND_CONFIG.name} dashboard…`}
+        {status === 'success' && `Welcome back! Redirecting you to your ${BRAND_CONFIG.name} dashboardâ€¦`}
         {status === 'error' && (errorMessage || 'Could not complete sign-in. Please try again.')}
       </p>
 
@@ -195,7 +158,7 @@ export default function AuthCallbackPage() {
           <div className="w-16 h-16 bg-primary/10 rounded-3xl flex items-center justify-center text-primary">
             <Loader2 className="w-8 h-8 animate-spin" />
           </div>
-          <p className="text-sm text-muted-foreground">Initializing OAuth session…</p>
+          <p className="text-sm text-muted-foreground">Initializing OAuth sessionâ€¦</p>
         </div>
       }>
         <AuthCallbackContent />

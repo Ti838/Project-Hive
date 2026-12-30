@@ -4,6 +4,7 @@ import {
   getGeminiKey,
   getGroqKey,
   getOpenRouterKey,
+  isCompatibleReady,
   isGeminiReady,
   isGroqReady,
   isOpenRouterReady,
@@ -20,7 +21,8 @@ const GROQ_MODELS_BY_TIER = {
 };
 const DEFAULT_GROQ_MODELS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
 
-const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+// Model names are retired regularly, so they can be changed without a deploy of new code.
+const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-flash-latest,gemini-2.5-flash,gemini-2.0-flash').split(',').map((m) => m.trim()).filter(Boolean);
 const OPENROUTER_MODELS = ['openrouter/free'];
 const OPENROUTER_VISION_MODELS = ['openrouter/free'];
 
@@ -96,12 +98,13 @@ async function callGemini(prompt, imageBase64, mimeType) {
   let lastError = null;
 
   for (const model of GEMINI_MODELS) {
-    const url = `${GEMINI_BASE}/${model}:generateContent?key=${apiKey}`;
+    const url = `${GEMINI_BASE}/${model}:generateContent`;
 
     try {
       const response = await fetchWithTimeout(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // In a header, so the key cannot end up in proxy or error logs with the URL.
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: { temperature: 0.8, topP: 0.9, maxOutputTokens: 3500 },
@@ -133,7 +136,7 @@ async function callGemini(prompt, imageBase64, mimeType) {
       const data = await response.json().catch(() => null);
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
       if (text) {
-        return { text: cleanAIOutput(text), provider: 'gemini', model };
+        return { text: cleanAIOutput(text), provider: 'gemini', model, usage: { input: data.usageMetadata?.promptTokenCount, output: data.usageMetadata?.candidatesTokenCount } };
       }
     } catch (e) {
       lastError = e;
@@ -191,7 +194,7 @@ async function callGroq(prompt, tier = 'Pro') {
       const data = await response.json().catch(() => null);
       const text = data?.choices?.[0]?.message?.content?.trim() || '';
       if (text) {
-        return { text: cleanAIOutput(text), provider: 'groq', model };
+        return { text: cleanAIOutput(text), provider: 'groq', model, usage: { input: data.usage?.prompt_tokens, output: data.usage?.completion_tokens } };
       }
     } catch (e) {
       lastError = e;
@@ -259,7 +262,7 @@ async function callOpenRouter(prompt, imageBase64, mimeType) {
 
       const text = data?.choices?.[0]?.message?.content?.trim() || '';
       if (text) {
-        return { text: cleanAIOutput(text), provider: 'openrouter', model };
+        return { text: cleanAIOutput(text), provider: 'openrouter', model, usage: { input: data.usage?.prompt_tokens, output: data.usage?.completion_tokens } };
       }
     } catch (e) {
       lastError = e;
@@ -268,6 +271,21 @@ async function callOpenRouter(prompt, imageBase64, mimeType) {
   }
 
   throw lastError || new Error('All OpenRouter models failed');
+}
+
+/** Any service with an OpenAI-style /chat/completions endpoint, enabled only when all three variables are set. */
+async function callCompatible(prompt) {
+  const { AI_COMPATIBLE_BASE_URL: base, AI_COMPATIBLE_API_KEY: key, AI_COMPATIBLE_MODEL: model } = process.env;
+  const response = await fetchWithTimeout(`${base.replace(/\/+$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+  }, 30000);
+  if (!response.ok) throw Object.assign(new Error(`Compatible provider error ${response.status}`), { status: response.status });
+  const data = await response.json();
+  const text = data?.choices?.[0]?.message?.content?.trim();
+  if (!text) throw new Error('Compatible provider returned no text');
+  return { text: cleanAIOutput(text), provider: 'compatible', model, usage: { input: data.usage?.prompt_tokens, output: data.usage?.completion_tokens } };
 }
 
 export async function callAI(prompt, imageBase64, mimeType, tier = 'Pro') {
@@ -300,7 +318,15 @@ export async function callAI(prompt, imageBase64, mimeType, tier = 'Pro') {
       throw new Error('Image analysis temporarily unavailable across all vision providers. Please try again or submit a text query.');
     }
   } else {
-    if (groqAvailable) {
+    if (isCompatibleReady()) {
+      try {
+        rawResult = await callCompatible(sanitizedPrompt);
+      } catch (error) {
+        console.warn(`[AI] Compatible provider failed (${error.message}); trying the built-in providers`);
+      }
+    }
+
+    if (!rawResult && groqAvailable) {
       try {
         rawResult = await callGroq(sanitizedPrompt, tier);
       } catch (groqError) {
@@ -335,7 +361,7 @@ export async function callAI(prompt, imageBase64, mimeType, tier = 'Pro') {
     ...rawResult,
     text: restoredText,
     security: {
-      confidentialScrubbed: true,
+      confidentialScrubbed: redactionCount > 0,
       redactionsCount: redactionCount,
     },
   };

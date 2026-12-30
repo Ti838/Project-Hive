@@ -1,7 +1,9 @@
 // Admin oversight for squads and projects: list, delete, and feature/unfeature.
 
 import { supabaseAdmin } from '../config/supabase.js';
-import { getIo } from '../services/socket.service.js';
+import { ADMIN_ROOM, getIo } from '../services/socket.service.js';
+import { notify } from '../services/notification.service.js';
+import { isUuid, unwrap } from '../utils/http.js';
 import { cacheService } from '../services/cache.service.js';
 import { invalidatePublicStats } from '../services/stats.service.js';
 import { broadcastAdminUpdate, logAdminAction, sanitizeSearch } from './admin.shared.js';
@@ -53,7 +55,7 @@ export async function deleteTeam(req, res, next) {
       req,
     });
     const io = getIo();
-    if (io) io.emit('admin:reload', { section: 'teams' });
+    if (io) io.to(ADMIN_ROOM).emit('admin:reload', { section: 'teams' });
 
     res.json({ message: 'Team deleted' });
   } catch (err) { next(err); }
@@ -74,7 +76,7 @@ export async function getProjects(req, res, next) {
     };
 
     // Try with is_featured first, fall back without if column doesn't exist
-    let result = await buildQuery('id, title, description, category, status, is_featured, likes, github_url, demo_url, tags, tech_stack, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
+    let result = await buildQuery('id, title, description, category, status, visibility, deleted_at, moderation_reason, is_featured, likes, github_url, demo_url, tags, tech_stack, created_at, owner_id, author:users!owner_id(id, first_name, last_name, email)');
 
     if (result.error && result.error.message?.includes('is_featured')) {
       // Column doesn't exist yet — query without it
@@ -96,7 +98,11 @@ export async function deleteProject(req, res, next) {
     const { data: project } = await supabaseAdmin.from('projects').select('title').eq('id', id).single();
     const title = project ? project.title : id;
 
-    await supabaseAdmin.from('projects').delete().eq('id', id);
+    const reason = String(req.body?.reason || 'Removed by a moderator').slice(0, 500);
+    const removed = unwrap(await supabaseAdmin.from('projects')
+      .update({ deleted_at: new Date().toISOString(), deleted_by: isUuid(req.user.id) ? req.user.id : null, moderation_reason: reason }).eq('id', id).select('owner_id'));
+    if (!removed.length) return res.status(404).json({ error: 'Project not found' });
+    await notify({ userId: removed[0].owner_id, type: 'moderation', title: 'Project removed', message: `"${title}" was removed: ${reason}`, link: '/help' });
     cacheService.delPattern('projects:*');
     await invalidatePublicStats({ section: 'projects' });
 
@@ -107,13 +113,26 @@ export async function deleteProject(req, res, next) {
       action: 'DELETE_PROJECT',
       targetType: 'project',
       targetId: id,
-      details: { title },
+      details: { title, reason },
       req,
     });
     const io = getIo();
-    if (io) io.emit('admin:reload', { section: 'projects' });
+    if (io) io.to(ADMIN_ROOM).emit('admin:reload', { section: 'projects' });
 
-    res.json({ message: 'Project deleted' });
+    res.json({ message: 'Project removed. It can be restored.' });
+  } catch (err) { next(err); }
+}
+
+export async function restoreProject(req, res, next) {
+  try {
+    const [project] = unwrap(await supabaseAdmin.from('projects').update({ deleted_at: null, deleted_by: null, moderation_reason: null })
+      .eq('id', req.params.id).not('deleted_at', 'is', null).select('id, title, owner_id'));
+    if (!project) return res.status(404).json({ error: 'Project not found in the trash' });
+    cacheService.delPattern('projects:*');
+    await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
+    await logAdminAction({ adminId: req.user.id, email: req.user.email, action: 'RESTORE_PROJECT', targetType: 'project', targetId: project.id, details: { title: project.title }, req });
+    await notify({ userId: project.owner_id, type: 'moderation', title: 'Project restored', message: `"${project.title}" is available again.`, link: `/projects/${project.id}` });
+    res.json({ message: 'Project restored', project });
   } catch (err) { next(err); }
 }
 
@@ -143,7 +162,7 @@ export async function featureProject(req, res, next) {
       req,
     });
     const io = getIo();
-    if (io) io.emit('admin:reload', { section: 'projects' });
+    if (io) io.to(ADMIN_ROOM).emit('admin:reload', { section: 'projects' });
 
     res.json({ message: featured ? 'Project featured' : 'Project unfeatured', project: data });
   } catch (err) { next(err); }

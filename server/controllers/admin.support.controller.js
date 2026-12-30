@@ -1,7 +1,7 @@
 // Admin support ticket triage: list tickets, resolve status/reply, and delete tickets.
 
 import { supabaseAdmin } from '../config/supabase.js';
-import { getIo } from '../services/socket.service.js';
+import { ADMIN_ROOM, getIo } from '../services/socket.service.js';
 import { broadcastAdminUpdate, logAdminAction } from './admin.shared.js';
 
 export async function getTickets(req, res, next) {
@@ -66,8 +66,8 @@ export async function resolveTicket(req, res, next) {
     });
     const io = getIo();
     if (io) {
-      io.emit('admin:reload', { section: 'tickets' });
-      io.emit('ticket:update', data);
+      io.to(ADMIN_ROOM).emit('admin:reload', { section: 'tickets' });
+      io.to(ADMIN_ROOM).emit('ticket:update', data);
     }
 
     res.json({ message: `Ticket status updated to ${status}`, ticket: data });
@@ -94,8 +94,8 @@ export async function deleteTicket(req, res, next) {
     });
     const io = getIo();
     if (io) {
-      io.emit('admin:reload', { section: 'tickets' });
-      io.emit('ticket:delete', { ticketId: id });
+      io.to(ADMIN_ROOM).emit('admin:reload', { section: 'tickets' });
+      io.to(ADMIN_ROOM).emit('ticket:delete', { ticketId: id });
     }
 
     res.json({ message: 'Ticket deleted successfully' });

@@ -1,20 +1,27 @@
 import express from 'express';
 import * as aiController from '../controllers/ai.controller.js';
+import { loadProject } from '../authz/projects.js';
 import { authMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// ── Centralized Hive AI Capability Execution (All 11 modes) ─────────────────
-router.post('/execute', authMiddleware, aiController.executeHiveAICapability);
-router.post('/translate-voice', authMiddleware, aiController.translateVoiceMessage);
-
-// ── Chat (free-form Q&A) ─────────────────────────────────────────────────────
-router.post('/chat', authMiddleware, aiController.chatWithAI);
-
-// ── Authenticated route (legacy project generator) ──────────────────────────
-router.post('/generate-ideas', authMiddleware, aiController.generateProjectIdeas);
-
-// ── Public route (5 req/hr per IP — no login needed) ────────────────────────
+// Public idea generator: limited per IP
 router.post('/generate-ideas-public', aiController.generateProjectIdeasPublic);
+
+router.use(authMiddleware);
+router.get('/status', aiController.getStatus);
+router.post('/execute', aiController.executeHiveAICapability);
+router.post('/chat', aiController.chatWithAI);
+router.post('/generate-ideas', aiController.generateProjectIdeas);
+router.post('/discover', aiController.discoverProjects);
+router.post('/translate-voice', aiController.translateVoiceMessage);
+
+// Drafts and reports only: applying a plan is a separate, explicit request to the workspace API
+router.post('/projects/:projectId/plan', loadProject('lead'), aiController.draftPlan);
+router.post('/projects/:projectId/report', loadProject('read'), aiController.progressReport);
+
+router.get('/conversations', aiController.listConversations);
+router.get('/conversations/:id', aiController.getConversation);
+router.delete('/conversations/:id', aiController.deleteConversation);
 
 export default router;

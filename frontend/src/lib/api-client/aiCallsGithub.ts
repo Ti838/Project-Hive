@@ -1,4 +1,4 @@
-// AI studio, LiveKit calls, GitHub integration, and content report API client endpoints.
+﻿// AI studio, LiveKit calls, GitHub integration, and content report API client endpoints.
 
 import type {
   ContentReport,
@@ -61,7 +61,6 @@ export const callsApi = {
   getToken: (body: {
     scope: 'direct' | 'team' | 'project';
     targetId?: string;
-    roomName?: string;
     callType?: 'audio' | 'video';
   }) =>
     request<{

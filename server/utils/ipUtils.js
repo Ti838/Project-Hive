@@ -1,5 +1,7 @@
 // ─── ProjectHive IP Telemetry & Reverse Proxy Utilities ────────────────────────
 
+import { getClientIp } from './ipResolver.js';
+
 /**
  * Strips IPv4-mapped IPv6 prefixes and ports if present.
  * e.g., '::ffff:127.0.0.1' -> '127.0.0.1', '192.168.1.1:5432' -> '192.168.1.1'
@@ -75,60 +77,7 @@ export function isPrivateIp(rawIp) {
   return false;
 }
 
-/**
- * Extracts the real client workstation IP address across Cloudflare edge,
- * reverse proxies (AWS/Nginx/Render), and local development.
- *
- * Header resolution order:
- * 1. cf-connecting-ip (Cloudflare)
- * 2. x-real-ip (Nginx / Ingress)
- * 3. x-forwarded-for (Leftmost non-private IP, fallback to leftmost IP)
- * 4. req.socket?.remoteAddress or req.ip
- *
- * @param {import('express').Request} req
- * @returns {string}
- */
+/** Client IP as seen by our trusted edge. See utils/ipResolver.js for the trust rules. */
 export function getRealClientIp(req) {
-  if (!req) return '127.0.0.1';
-
-  // 1. Cloudflare edge header
-  const cfIp = req.headers['cf-connecting-ip'];
-  if (cfIp && typeof cfIp === 'string') {
-    const cleaned = normalizeIp(cfIp);
-    if (cleaned) return cleaned;
-  }
-
-  // 2. Standard Nginx / reverse proxy real IP
-  const realIp = req.headers['x-real-ip'];
-  if (realIp && typeof realIp === 'string') {
-    const cleaned = normalizeIp(realIp);
-    if (cleaned) return cleaned;
-  }
-
-  // 3. X-Forwarded-For header list
-  const xForwardedFor = req.headers['x-forwarded-for'];
-  if (xForwardedFor && typeof xForwardedFor === 'string') {
-    const ips = xForwardedFor
-      .split(',')
-      .map((item) => normalizeIp(item))
-      .filter(Boolean);
-
-    // Look for the leftmost non-private IP first
-    const publicIp = ips.find((ip) => !isPrivateIp(ip));
-    if (publicIp) return publicIp;
-
-    // Fallback to leftmost IP if all are private (e.g. corporate LAN or dev)
-    if (ips.length > 0 && ips[0]) {
-      return ips[0];
-    }
-  }
-
-  // 4. Fallback to socket or req.ip
-  const directIp = req.socket?.remoteAddress || req.ip;
-  if (directIp) {
-    const cleaned = normalizeIp(directIp);
-    if (cleaned) return cleaned;
-  }
-
-  return '127.0.0.1';
+  return req ? normalizeIp(getClientIp(req)) || '127.0.0.1' : '127.0.0.1';
 }

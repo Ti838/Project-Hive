@@ -45,3 +45,6 @@ next-env.d.ts
 # auto-generated Next.js dev agent docs
 CLAUDE.md
 AGENTS.md
+
+.vercel
+.env*

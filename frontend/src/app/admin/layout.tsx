@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -32,6 +32,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [liveAlert, setLiveAlert] = useState<{ title: string; message: string; timestamp: string } | null>(null);
   const [unreadSupportCount, setUnreadSupportCount] = useState<number>(0);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
+  const [permissions, setPermissions] = useState<string[] | null>(null);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -155,6 +156,9 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         setActiveSockets(null);
       }
     };
+    api.admin.getMe?.().then?.((me: any) => {
+      if (me?.ok && Array.isArray(me.permissions)) setPermissions(me.permissions);
+    }).catch(() => {});
     fetchHealth();
     const interval = setInterval(fetchHealth, 15000);
     return () => clearInterval(interval);
@@ -207,6 +211,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         <AdminSidebar
           pathname={pathname}
           user={user}
+          permissions={permissions}
           unreadSupportCount={unreadSupportCount}
           onSignOut={handleSignOut}
         />

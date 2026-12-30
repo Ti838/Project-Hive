@@ -3,10 +3,13 @@ import * as notificationsController from '../controllers/notifications.controlle
 import { authMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
+router.use(authMiddleware);
 
-router.get('/', authMiddleware, notificationsController.getNotifications);
-router.put('/:id/read', authMiddleware, notificationsController.markAsRead);
-router.put('/read-all', authMiddleware, notificationsController.markAllAsRead);
-router.delete('/:id', authMiddleware, notificationsController.deleteNotification);
+router.get('/', notificationsController.getNotifications);
+router.get('/preferences', notificationsController.getPreferences);
+router.put('/preferences', notificationsController.updatePreferences);
+router.put('/read-all', notificationsController.markAllAsRead);
+router.put('/:id/read', notificationsController.markAsRead);
+router.delete('/:id', notificationsController.deleteNotification);
 
 export default router;

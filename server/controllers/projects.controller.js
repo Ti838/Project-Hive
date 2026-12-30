@@ -1,273 +1,258 @@
-// Showcase projects & Kanban tasks controller: project CRUD, upvotes, likes, and task boards.
+// Projects: discovery, creation, lifecycle, soft deletion, likes and bookmarks.
 
 import { supabaseAdmin } from '../config/supabase.js';
+import { canView, capabilitiesOf, LISTED_STATUSES, OPEN_TO_APPLICANTS } from '../authz/projects.js';
 import { cacheService } from '../services/cache.service.js';
+import { scoreMatch } from '../services/matching.service.js';
+import { notifyMany } from '../services/notification.service.js';
+import { clearProjectCache, memberIds, track } from '../services/projectEvents.js';
+import { canTransition, nextStatuses } from '../services/projectLifecycle.js';
 import { invalidatePublicStats } from '../services/stats.service.js';
+import { HttpError, h, isUuid, paging, searchTerm, unwrap } from '../utils/http.js';
+import { EXPERIENCE_LEVELS, PROJECT_CATEGORIES, toColumns } from '../validation/projects.js';
+import { uploadBase64ToStorage } from './users.shared.js';
 
-function sanitizeSearch(input) {
-  if (!input || typeof input !== 'string') return '';
-  return input.replace(/[%_(),.;'"\\=<>!#|&\-[\]{}^~`]/g, '').replace(/\s+/g, ' ').trim().substring(0, 100);
-}
+const OWNER = 'owner:owner_id(id, first_name, last_name, avatar, avatar_color, university)';
+const LIST_FIELDS = `*, ${OWNER}, university:university_id(id, name, country), project_members(user_id, role)`;
 
-export async function submitProject(req, res, next) {
-  try {
-    const userId = req.user.id;
-    const { title, description, techStack, demoURL, githubURL, category, tags, thumbnail, looking_for_members } = req.body;
+const isOpen = (p) => p.looking_for_members && OPEN_TO_APPLICANTS.includes(p.status)
+  && (!p.application_deadline || p.application_deadline >= new Date().toISOString().slice(0, 10));
 
-    const { data: project, error } = await supabaseAdmin
-      .from('projects')
-      .insert({
-        title,
-        description: description || '',
-        tech_stack: techStack || [],
-        demo_url: demoURL || null,
-        github_url: githubURL || null,
-        category: category || '',
-        tags: tags || [],
-        thumbnail: thumbnail || null,
-        owner_id: userId,
-        status: 'active',
-        looking_for_members: looking_for_members || false,
-      })
-      .select('*, owner:owner_id(id, first_name, last_name, avatar, avatar_color)')
-      .single();
-
-    if (error) throw error;
-
-    // Update stats
-    const { data: u } = await supabaseAdmin.from('users').select('projects_posted').eq('id', userId).single();
-    await supabaseAdmin.from('users').update({ projects_posted: (u?.projects_posted || 0) + 1 }).eq('id', userId);
-
-    // Invalidate public project caches & live stats
-    cacheService.delPattern('projects:*');
-    await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
-
-    res.status(201).json({ message: 'Project submitted successfully', project });
-  } catch (err) { next(err); }
-}
-
-export async function getProjects(req, res, next) {
-  try {
-    const { skip = 0, limit = 20, search, sortBy = 'newest', category, owner_id, ownerId } = req.query;
-    const resolvedOwnerId = owner_id || ownerId;
-
-    // Fast-path: Check Redis/Memory cache for unauthenticated public listing
-    const isPublicQuery = !req.user && !search && !resolvedOwnerId;
-    const cacheKey = `projects:public:${skip}:${limit}:${sortBy}:${category || 'all'}`;
-    if (isPublicQuery) {
-      const cached = await cacheService.get(cacheKey);
-      if (cached) return res.json(cached);
-    }
-
-    let q = supabaseAdmin
-      .from('projects')
-      .select('*, owner:owner_id(id, first_name, last_name, avatar, avatar_color, university)', { count: 'exact' })
-      .eq('status', 'active');
-
-    if (resolvedOwnerId) {
-      q = q.eq('owner_id', resolvedOwnerId);
-    }
-    if (search) { const s = sanitizeSearch(search); if (s) q = q.or(`title.ilike.%${s}%,description.ilike.%${s}%`); }
-    if (category && category !== 'all' && category !== 'All') q = q.eq('category', category);
-
-    if (sortBy === 'popular' || sortBy === 'trending') {
-      q = q.order('likes', { ascending: false }).order('created_at', { ascending: false });
-    } else {
-      q = q.order('created_at', { ascending: false });
-    }
-
-    q = q.range(parseInt(skip), parseInt(skip) + parseInt(limit) - 1);
-
-    const { data: projects, error, count } = await q;
-    if (error) throw error;
-
-    // Attach isLiked / isUpvoted field if user is logged in
-    let likedProjectIds = new Set();
-    if (req.user && req.user.id && projects && projects.length) {
-      const pids = projects.map(p => p.id);
-      const { data: likes } = await supabaseAdmin
-        .from('project_likes')
-        .select('project_id')
-        .eq('user_id', req.user.id)
-        .in('project_id', pids);
-      if (likes) {
-        likes.forEach(lk => likedProjectIds.add(lk.project_id));
-      }
-    }
-
-    const projectsWithLike = (projects || []).map(p => {
-      const isLiked = likedProjectIds.has(p.id);
-      const upvotes = p.likes || 0;
-      return {
-        ...p,
-        likes_count: upvotes,
-        upvote_count: upvotes,
-        upvotes,
-        isLiked,
-        is_liked: isLiked,
-        isUpvoted: isLiked,
-        is_upvoted: isLiked,
-      };
-    });
-
-    const responsePayload = {
-      projects: projectsWithLike,
-      pagination: { total: count || 0, skip: parseInt(skip), limit: parseInt(limit), hasMore: parseInt(skip) + parseInt(limit) < (count || 0) },
+/** Adds the viewer's relationship to each project, keeping the like aliases older clients read. */
+async function present(projects, user) {
+  let liked = new Set();
+  let saved = new Set();
+  if (isUuid(user?.id) && projects.length) {
+    const ids = projects.map((p) => p.id);
+    const mine = async (table) => new Set(unwrap(await supabaseAdmin.from(table).select('project_id').eq('user_id', user.id).in('project_id', ids)).map((r) => r.project_id));
+    [liked, saved] = await Promise.all([mine('project_likes'), mine('saved_projects')]);
+  }
+  return projects.map(({ project_members: members = [], ...p }) => {
+    const likes = p.likes || 0;
+    const isLiked = liked.has(p.id);
+    const count = members.filter((m) => m.role !== 'mentor').length;
+    return {
+      ...p,
+      likes, likes_count: likes, upvote_count: likes, upvotes: likes,
+      isLiked, is_liked: isLiked, isUpvoted: isLiked, is_upvoted: isLiked,
+      is_saved: saved.has(p.id),
+      member_count: count,
+      open_seats: Math.max(0, p.max_members - count),
+      is_open: isOpen(p) && count < p.max_members,
+      my_role: members.find((m) => m.user_id === user?.id)?.role || null,
     };
-
-    if (isPublicQuery) {
-      await cacheService.set(cacheKey, responsePayload, 60); // Cache for 60s
-    }
-
-    res.json(responsePayload);
-  } catch (err) { next(err); }
+  });
 }
 
-export async function getProjectDetail(req, res, next) {
-  try {
-    const { id } = req.params;
-    const { data: project, error } = await supabaseAdmin
-      .from('projects')
-      .select('*, owner:owner_id(id, first_name, last_name, avatar, avatar_color, university, github, linkedin, portfolio)')
-      .eq('id', id)
-      .single();
-
-    if (error || !project) return res.status(404).json({ error: 'Project not found' });
-
-    // Increment views
-    await supabaseAdmin.from('projects').update({ views: (project.views || 0) + 1 }).eq('id', id);
-
-    let isLiked = false;
-    if (req.user && req.user.id) {
-      const { data: like } = await supabaseAdmin
-        .from('project_likes')
-        .select('id')
-        .eq('project_id', id)
-        .eq('user_id', req.user.id)
-        .maybeSingle();
-      if (like) isLiked = true;
-    }
-
-    res.json({ ...project, isLiked });
-  } catch (err) { next(err); }
+/** Restricts a query to projects this viewer may discover. */
+function visibleTo(q, user) {
+  const base = q.is('deleted_at', null).in('status', LISTED_STATUSES);
+  return user?.universityId
+    ? base.or(`visibility.eq.public,and(visibility.eq.university,university_id.eq.${user.universityId})`)
+    : base.eq('visibility', 'public');
 }
 
-export async function updateProject(req, res, next) {
-  try {
-    const { id } = req.params;
-    const userId = req.user.id;
+export const getOptions = (req, res) => res.json({ categories: PROJECT_CATEGORIES, experienceLevels: EXPERIENCE_LEVELS });
 
-    const { data: proj } = await supabaseAdmin.from('projects').select('owner_id').eq('id', id).single();
-    if (!proj) return res.status(404).json({ error: 'Project not found' });
-    if (proj.owner_id !== userId) return res.status(403).json({ error: 'Only creator can update' });
+export const submitProject = h(async (req, res) => {
+  const { status, thumbnail, ...input } = req.valid.body;
+  const image = thumbnail?.startsWith('data:') ? await uploadBase64ToStorage(thumbnail, 'banners', req.user.id, 'project') : thumbnail;
+  if (image?.startsWith('data:')) throw new HttpError(503, 'The cover image could not be stored. Try again without it.');
 
-    const { title, description, techStack, demoURL, githubURL, category, tags, thumbnail, status } = req.body;
-    const updates = {};
-    if (title !== undefined)       updates.title = title;
-    if (description !== undefined) updates.description = description;
-    if (techStack !== undefined)   updates.tech_stack = techStack;
-    if (demoURL !== undefined)     updates.demo_url = demoURL;
-    if (githubURL !== undefined)   updates.github_url = githubURL;
-    if (category !== undefined)    updates.category = category;
-    if (tags !== undefined)        updates.tags = tags;
-    if (thumbnail !== undefined)   updates.thumbnail = thumbnail;
-    if (status !== undefined)      updates.status = status;
-
-    const { data: project, error } = await supabaseAdmin.from('projects').update(updates).eq('id', id).select('*, owner:owner_id(id, first_name, last_name, avatar, avatar_color)').single();
-    if (error) throw error;
-    cacheService.delPattern('projects:*');
-    res.json({ message: 'Project updated', project });
-  } catch (err) { next(err); }
-}
-
-export async function deleteProject(req, res, next) {
-  try {
-    const { id } = req.params;
-    const { data: proj } = await supabaseAdmin.from('projects').select('owner_id').eq('id', id).single();
-    if (!proj) return res.status(404).json({ error: 'Project not found' });
-    if (proj.owner_id !== req.user.id) return res.status(403).json({ error: 'Only creator can delete' });
+  // Members and counters are created in the same transaction, so a project can never exist without a leader.
+  const id = unwrap(await supabaseAdmin.rpc('ph_create_project', {
+    p_owner: req.user.id, p_data: { title: input.title, description: input.description, status },
+  }));
+  const columns = toColumns({ lookingForMembers: status === 'published' || status === 'team_formation', ...input });
+  const { data: project, error } = await supabaseAdmin.from('projects')
+    .update({ ...columns, thumbnail: image || null, university_id: req.user.universityId || null }).eq('id', id).select(`*, ${OWNER}`).single();
+  if (error) {
     await supabaseAdmin.from('projects').delete().eq('id', id);
-    cacheService.delPattern('projects:*');
-    await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
-    res.json({ message: 'Project deleted successfully' });
-  } catch (err) { next(err); }
-}
+    throw error;
+  }
+  req.project = project;
+  await track(req, 'project_created', { entityType: 'project', entityId: id, details: { title: project.title } });
+  await clearProjectCache();
+  await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
+  res.status(201).json({ message: 'Project created', project });
+});
 
-export async function likeProject(req, res, next) {
-  try {
-    const { id } = req.params;
-    const userId = req.user.id;
+const SORTS = {
+  newest: [['created_at', false]],
+  oldest: [['created_at', true]],
+  popular: [['likes', false], ['created_at', false]],
+  trending: [['likes', false], ['created_at', false]],
+  deadline: [['application_deadline', true], ['created_at', false]],
+};
 
-    const { data: existing } = await supabaseAdmin.from('project_likes').select('id').eq('project_id', id).eq('user_id', userId).maybeSingle();
+export const getProjects = h(async (req, res) => {
+  const { query } = req;
+  const { limit, skip, to, meta } = paging(query);
+  const cacheKey = !req.user && !query.search ? `projects:public:${JSON.stringify(Object.entries(query).sort())}` : null;
+  const cached = cacheKey && await cacheService.get(cacheKey);
+  if (cached) return res.json(cached);
 
-    cacheService.delPattern('projects:*');
+  let q = visibleTo(supabaseAdmin.from('projects').select(LIST_FIELDS, { count: 'exact' }), req.user);
+  const owner = query.owner_id || query.ownerId;
+  if (owner) q = q.eq('owner_id', isUuid(owner) ? owner : '00000000-0000-0000-0000-000000000000');
+  const term = searchTerm(query.search || query.q);
+  if (term) q = q.or(`title.ilike.%${term}%,summary.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%`);
+  if (query.category && !/^all$/i.test(query.category)) q = q.eq('category', String(query.category));
+  if (LISTED_STATUSES.includes(query.status)) q = q.eq('status', query.status);
+  if (EXPERIENCE_LEVELS.includes(query.experience)) q = q.eq('experience_level', query.experience);
+  if (isUuid(query.universityId)) q = q.eq('university_id', query.universityId);
+  if (query.featured === 'true') q = q.eq('is_featured', true);
+  if (query.open === 'true') q = q.eq('looking_for_members', true).in('status', OPEN_TO_APPLICANTS);
+  if (parseInt(query.maxTeamSize, 10) > 0) q = q.lte('max_members', parseInt(query.maxTeamSize, 10));
+  const skill = typeof query.skill === 'string' ? query.skill.trim().slice(0, 60) : '';
+  if (skill) {
+    // JSON containment is exact, so quote the value for both JSON and the PostgREST filter grammar.
+    const value = JSON.stringify(JSON.stringify([skill]));
+    q = q.or(`required_skills.cs.${value},tech_stack.cs.${value}`);
+  }
+  for (const [column, ascending] of SORTS[query.sortBy] || SORTS.newest) q = q.order(column, { ascending, nullsFirst: false });
 
-    if (existing) {
-      await supabaseAdmin.from('project_likes').delete().eq('id', existing.id);
-      const { data: p } = await supabaseAdmin.from('projects').select('likes').eq('id', id).single();
-      const newCount = Math.max(0, (p?.likes || 0) - 1);
-      await supabaseAdmin.from('projects').update({ likes: newCount }).eq('id', id);
-      return res.json({ message: 'Project unliked', liked: false, isLiked: false, isUpvoted: false, upvotes: newCount, upvote_count: newCount, likes: newCount });
-    }
+  const { data, error, count } = await q.range(skip, to);
+  if (error) throw error;
+  const payload = { projects: await present(data, req.user), total: count || 0, pagination: { ...meta(count), limit } };
+  if (cacheKey) await cacheService.set(cacheKey, payload, 60);
+  return res.json(payload);
+});
 
-    await supabaseAdmin.from('project_likes').insert({ project_id: id, user_id: userId });
-    const { data: p } = await supabaseAdmin.from('projects').select('likes').eq('id', id).single();
-    const newCount = (p?.likes || 0) + 1;
-    await supabaseAdmin.from('projects').update({ likes: newCount }).eq('id', id);
-    res.json({ message: 'Project liked', liked: true, isLiked: true, isUpvoted: true, upvotes: newCount, upvote_count: newCount, likes: newCount });
-  } catch (err) { next(err); }
-}
+export const getMyProjects = h(async (req, res) => {
+  const rows = unwrap(await supabaseAdmin.from('project_members')
+    .select(`role, joined_at, project:project_id(${LIST_FIELDS})`).eq('user_id', req.user.id).order('joined_at', { ascending: false }));
+  const trashed = req.query.trashed === 'true';
+  const projects = rows.map((r) => r.project).filter((p) => p && Boolean(p.deleted_at) === trashed && (!trashed || p.owner_id === req.user.id));
+  res.json({ projects: await present(projects, req.user) });
+});
 
-export async function upvoteProject(req, res, next) {
-  return likeProject(req, res, next);
-}
+export const getRecommendedProjects = h(async (req, res) => {
+  const me = unwrap(await supabaseAdmin.from('users').select('skills, interests, major, status, hours_per_week, university_id').eq('id', req.user.id).single());
+  const candidates = unwrap(await visibleTo(supabaseAdmin.from('projects').select(LIST_FIELDS), req.user)
+    .eq('looking_for_members', true).in('status', OPEN_TO_APPLICANTS).order('created_at', { ascending: false }).limit(200));
+  const ranked = candidates
+    .filter((p) => isOpen(p) && !p.project_members.some((m) => m.user_id === req.user.id))
+    .map((p) => ({ p, match: scoreMatch(me, p) }))
+    // Availability and campus alone do not make a project relevant.
+    .filter(({ match }) => match.matchedSkills.length || match.reasons.some((r) => r.startsWith('Interested')))
+    .sort((a, b) => b.match.score - a.match.score).slice(0, 12);
+  const projects = await present(ranked.map((r) => r.p), req.user);
+  res.json({ projects: projects.map((p, i) => ({ ...p, match: ranked[i].match })), needsSkills: !(me.skills || []).length });
+});
 
-export async function saveProject(req, res, next) {
-  try {
-    const { id: projectId } = req.params;
-    const userId = req.user.id;
+export const getProjectDetail = h(async (req, res) => {
+  const { project, membership } = req;
+  const [members, pending, invite] = await Promise.all([
+    supabaseAdmin.from('project_members').select('user_id, role, title, joined_at, user:user_id(id, first_name, last_name, avatar, avatar_color, university, skills)')
+      .eq('project_id', project.id).order('joined_at').then(unwrap),
+    req.user ? supabaseAdmin.from('project_applications').select('id, status, created_at').eq('project_id', project.id).eq('user_id', req.user.id)
+      .order('created_at', { ascending: false }).limit(1).then(unwrap) : [],
+    req.user ? supabaseAdmin.from('project_invitations').select('id, role, message').eq('project_id', project.id).eq('invitee_id', req.user.id).eq('status', 'pending').then(unwrap) : [],
+  ]);
+  if (!membership && !project.deleted_at) {
+    const { error } = await supabaseAdmin.rpc('ph_increment_project_views', { p_project: project.id });
+    if (error) console.warn('[Projects] View count failed:', error.message);
+  }
+  const [view] = await present([{ ...project, project_members: members }], req.user);
+  res.json({
+    ...view,
+    members,
+    my_role: membership?.role || null,
+    capabilities: capabilitiesOf(membership?.role),
+    next_statuses: membership?.role === 'leader' ? nextStatuses(project) : [],
+    my_application: pending[0] || null,
+    my_invitation: invite[0] || null,
+  });
+});
 
-    // Verify project exists
-    const { data: proj } = await supabaseAdmin.from('projects').select('id').eq('id', projectId).maybeSingle();
-    if (!proj) return res.status(404).json({ error: 'Project not found' });
+export const updateProject = h(async (req, res) => {
+  const { thumbnail, ...input } = req.valid.body;
+  const patch = toColumns(input);
+  if (thumbnail !== undefined) {
+    const image = thumbnail?.startsWith('data:') ? await uploadBase64ToStorage(thumbnail, 'banners', req.user.id, 'project') : thumbnail;
+    if (image?.startsWith('data:')) throw new HttpError(503, 'The cover image could not be stored. Please try again.');
+    patch.thumbnail = image;
+  }
+  if (patch.max_members !== undefined) {
+    const current = (await memberIds(req.project.id, ['leader', 'co_leader', 'member'])).length;
+    if (patch.max_members < current) throw new HttpError(409, `The team already has ${current} members.`);
+  }
+  if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing to update.');
+  const project = unwrap(await supabaseAdmin.from('projects').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', req.project.id).select(`*, ${OWNER}`).single());
+  await track(req, 'project_updated', { entityType: 'project', entityId: project.id, details: { fields: Object.keys(patch) } });
+  await clearProjectCache();
+  res.json({ message: 'Project updated', project });
+});
 
-    // Toggle save
-    const { data: existing } = await supabaseAdmin
-      .from('saved_projects').select('id').eq('project_id', projectId).eq('user_id', userId).maybeSingle();
-
-    if (existing) {
-      await supabaseAdmin.from('saved_projects').delete().eq('id', existing.id);
-      return res.json({ saved: false, message: 'Project unsaved' });
-    }
-
-    await supabaseAdmin.from('saved_projects').insert({ project_id: projectId, user_id: userId });
-    res.json({ saved: true, message: 'Project saved' });
-  } catch (err) { next(err); }
-}
-
-// GET /api/projects/saved — get all saved projects for the current user
-export async function getSavedProjects(req, res, next) {
-  try {
-    const userId = req.user.id;
-    const { skip = 0, limit = 20 } = req.query;
-
-    const { data: savedRows, error, count } = await supabaseAdmin
-      .from('saved_projects')
-      .select(`
-        project:project_id(
-          *, owner:owner_id(id, first_name, last_name, avatar, avatar_color, university)
-        )
-      `, { count: 'exact' })
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .range(+skip, +skip + +limit - 1);
-
+export const changeStatus = h(async (req, res) => {
+  const { status } = req.valid.body;
+  if (!canTransition(req.project, status)) {
+    throw new HttpError(409, `A project cannot move from "${req.project.status}" to "${status}".`, 'INVALID_TRANSITION');
+  }
+  if (status === 'completed') {
+    const { count, error } = await supabaseAdmin.from('milestones').select('id', { count: 'exact', head: true }).eq('project_id', req.project.id).neq('status', 'completed');
     if (error) throw error;
+    if (count) throw new HttpError(409, `${count} milestone${count === 1 ? ' is' : 's are'} not completed yet.`, 'MILESTONES_OPEN');
+  }
+  const patch = { status, updated_at: new Date().toISOString() };
+  if (status === 'completed') Object.assign(patch, { completed_at: patch.updated_at, looking_for_members: false });
+  if (status === 'team_formation') patch.looking_for_members = true;
+  // The status filter turns a concurrent change into a conflict instead of a lost update.
+  const [project] = unwrap(await supabaseAdmin.from('projects').update(patch).eq('id', req.project.id).eq('status', req.project.status).select('*'));
+  if (!project) throw new HttpError(409, 'Someone else just changed the status. Refresh and try again.');
+  await track(req, 'status_changed', { entityType: 'project', entityId: project.id, details: { from: req.project.status, to: status } });
+  await notifyMany(await memberIds(project.id), {
+    actorId: req.user.id, type: 'milestones', title: status === 'completed' ? 'Project completed' : 'Project status changed',
+    message: `${project.title} is now ${status.replace('_', ' ')}.`, link: `/projects/${project.id}`, data: { projectId: project.id },
+  });
+  await clearProjectCache();
+  await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
+  res.json({ message: 'Status updated', project, next_statuses: nextStatuses(project) });
+});
 
-    const projects = (savedRows || []).map(r => r.project).filter(Boolean);
-    res.json({
-      projects,
-      pagination: { total: count || 0, skip: +skip, limit: +limit, hasMore: +skip + +limit < (count || 0) },
-    });
-  } catch (err) { next(err); }
-}
+export const deleteProject = h(async (req, res) => {
+  if (req.project.deleted_at) throw new HttpError(409, 'This project is already in the trash.');
+  unwrap(await supabaseAdmin.from('projects').update({ deleted_at: new Date().toISOString(), deleted_by: req.user.id }).eq('id', req.project.id));
+  await track(req, 'project_deleted', { entityType: 'project', entityId: req.project.id });
+  await clearProjectCache();
+  await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
+  res.json({ message: 'Project moved to trash. You can restore it from My projects.' });
+});
+
+export const restoreProject = h(async (req, res) => {
+  if (!req.project.deleted_at) throw new HttpError(409, 'This project is not in the trash.');
+  if (req.project.moderation_reason) throw new HttpError(403, 'This project was removed by a moderator. Contact support to appeal.');
+  unwrap(await supabaseAdmin.from('projects').update({ deleted_at: null, deleted_by: null }).eq('id', req.project.id));
+  await track(req, 'project_restored', { entityType: 'project', entityId: req.project.id });
+  await clearProjectCache();
+  await invalidatePublicStats({ section: 'projects', notifyAdmin: true });
+  res.json({ message: 'Project restored' });
+});
+
+export const likeProject = h(async (req, res) => {
+  const [{ liked, likes }] = unwrap(await supabaseAdmin.rpc('ph_toggle_project_like', { p_project: req.project.id, p_user: req.user.id }));
+  await clearProjectCache();
+  res.json({ message: liked ? 'Project liked' : 'Project unliked', liked, isLiked: liked, isUpvoted: liked, likes, upvotes: likes, upvote_count: likes });
+});
+export const upvoteProject = likeProject;
+
+export const saveProject = h(async (req, res) => {
+  const row = { project_id: req.project.id, user_id: req.user.id };
+  const removed = unwrap(await supabaseAdmin.from('saved_projects').delete().match(row).select('id'));
+  if (!removed.length) unwrap(await supabaseAdmin.from('saved_projects').upsert(row, { onConflict: 'project_id,user_id', ignoreDuplicates: true }));
+  res.json({ saved: !removed.length, message: removed.length ? 'Bookmark removed' : 'Project bookmarked' });
+});
+
+export const getSavedProjects = h(async (req, res) => {
+  const { skip, to, meta } = paging(req.query);
+  const { data, error, count } = await supabaseAdmin.from('saved_projects')
+    .select(`project:project_id(${LIST_FIELDS})`, { count: 'exact' }).eq('user_id', req.user.id).order('created_at', { ascending: false }).range(skip, to);
+  if (error) throw error;
+  // A bookmark does not outlive the right to see the project.
+  const visible = [];
+  for (const { project } of data) {
+    if (project && canView(project, project.project_members.find((m) => m.user_id === req.user.id), req.user)) visible.push(project);
+  }
+  res.json({ projects: await present(visible, req.user), pagination: meta(count) });
+});

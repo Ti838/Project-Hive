@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Unified sliding student authentication portal (Sign In <-> Sign Up) without route reloads or card height jumps.
 
@@ -43,6 +43,7 @@ interface AuthPortalProps {
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid university or personal email'),
   password: z.string().min(1, 'Password is required'),
+  remember: z.boolean().optional(),
 });
 
 const registerSchema = z
@@ -50,8 +51,11 @@ const registerSchema = z
     first_name: z.string().min(2, 'First name must be at least 2 characters'),
     last_name: z.string().min(2, 'Last name must be at least 2 characters'),
     email: z.string().email('Please enter a valid university or personal email'),
+    country: z.string().min(2, 'Country is required'),
     university: z.string().min(2, 'University or institution name is required'),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
+    department: z.string().min(2, 'Department or major is required'),
+    academic_level: z.string().min(2, 'Academic level is required'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
     confirm_password: z.string(),
     accept_terms: z.boolean().refine((val) => val === true, {
       message: 'You must accept the Terms of Service to proceed',
@@ -124,6 +128,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [serverError, setServerError] = useState('');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [providers, setProviders] = useState<{ google: boolean; github: boolean }>({ google: false, github: false });
 
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
@@ -149,6 +154,12 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
       router.replace('/dashboard');
     }
   }, [isAuthenticated, isLoading, user, router]);
+
+  useEffect(() => {
+    api.auth.providers().then((res) => {
+      if (res?.ok && res.providers) setProviders(res.providers);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -188,13 +199,17 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
 
   const loginForm = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
+    defaultValues: { remember: true },
   });
 
   const registerForm = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       accept_terms: false,
+      country: '',
       university: '',
+      department: '',
+      academic_level: 'Undergraduate',
     },
   });
 
@@ -218,11 +233,11 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
     return score;
   }, [regPasswordVal]);
 
-  const handleGoogleAuth = async () => {
+  const handleOAuth = async (provider: 'google' | 'github') => {
     try {
       setServerError('');
       setIsGoogleLoading(true);
-      const res = await api.auth.googleInitiate();
+      const res = await api.auth.oauthInitiate(provider);
       if (res.ok && res.url) {
         window.location.href = res.url;
       } else {
@@ -256,7 +271,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
     setRequiresVerification(false);
     setResendMsg('');
     const deviceMeta = await getExactDeviceDetails();
-    const res = await api.auth.login(data.email, data.password, deviceMeta);
+    const res = await api.auth.login(data.email, data.password, deviceMeta, data.remember !== false);
     if (!res.ok || res.error) {
       if (res.requiresVerification || (res.error && res.error.toLowerCase().includes('verify your email'))) {
         setRequiresVerification(true);
@@ -284,8 +299,12 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
         first_name: data.first_name,
         last_name: data.last_name,
         email: data.email,
+        country: data.country,
         university: data.university,
+        department: data.department,
+        academicLevel: data.academic_level,
         password: data.password,
+        termsAccepted: true,
       });
 
       if (res.error) {
@@ -327,7 +346,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
           />
         ) : (
           <div className="w-full grid lg:grid-cols-12 gap-5 lg:gap-7 items-stretch bg-card border border-border rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-2xl lg:h-full lg:max-h-[540px] overflow-hidden">
-            {/* Left Brand Panel (Desktop) — slides smoothly in place without height jump or clipping */}
+            {/* Left Brand Panel (Desktop) â€” slides smoothly in place without height jump or clipping */}
             <div className="hidden lg:block lg:col-span-5 h-full overflow-hidden">
               <AnimatePresence mode="wait" custom={direction} initial={false}>
                 {mode === 'signin' ? (
@@ -349,13 +368,13 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         Welcome back to your workspace.
                       </h2>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                        Collaborate with your squad, join LiveKit 4K video rooms, and scaffold your capstone with HiveMind AI.
+                        Collaborate with your squad, join LiveKit video rooms, and scaffold your capstone with HiveMind AI.
                       </p>
 
                       <div className="space-y-1.5 mt-3">
                         {[
                           { icon: Users, title: 'Smart Squad Matchmaking', desc: 'Find teammates across verified universities' },
-                          { icon: Video, title: 'LiveKit SFU 4K Calls', desc: 'Low-latency screen sharing and audio' },
+                          { icon: Video, title: 'LiveKit Audio & Video Calls', desc: 'Low-latency screen sharing and audio' },
                           { icon: Sparkles, title: 'HiveMind AI Copilot', desc: 'Groq & Gemini Flash sprint assistance' },
                           { icon: ShieldCheck, title: 'Zero-Trust Security', desc: 'PostgreSQL Row-Level Security isolation' },
                         ].map((item, idx) => (
@@ -397,7 +416,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
               </AnimatePresence>
             </div>
 
-            {/* Right Form Container — wider width & constant viewport-fit height */}
+            {/* Right Form Container â€” wider width & constant viewport-fit height */}
             <div className="lg:col-span-7 flex flex-col min-h-0 h-full px-1 sm:px-4 max-w-xl mx-auto w-full">
               {/* Top Sliding Mode Pill Switcher */}
               <div className="flex items-center justify-between gap-3 mb-2 shrink-0">
@@ -456,26 +475,40 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={handleGoogleAuth}
-                        disabled={isGoogleLoading}
-                        className="w-full h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-2.5 cursor-pointer disabled:opacity-60"
-                      >
-                        {isGoogleLoading ? (
-                          <span className="w-4 h-4 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <GoogleIcon />
-                        )}
-                        <span>Continue with Google Workspace</span>
-                      </button>
+                      {(providers.google || providers.github) && (
+                        <>
+                          <div className="flex flex-col sm:flex-row gap-2 mb-2.5">
+                            {providers.google && (
+                              <button
+                                type="button"
+                                onClick={() => handleOAuth('google')}
+                                disabled={isGoogleLoading}
+                                className="flex-1 h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60"
+                              >
+                                <GoogleIcon />
+                                <span>Google</span>
+                              </button>
+                            )}
+                            {providers.github && (
+                              <button
+                                type="button"
+                                onClick={() => handleOAuth('github')}
+                                disabled={isGoogleLoading}
+                                className="flex-1 h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60"
+                              >
+                                <span>GitHub</span>
+                              </button>
+                            )}
+                          </div>
 
-                      <div className="relative flex items-center justify-center mb-2.5">
-                        <div className="w-full border-t border-border" />
-                        <span className="absolute px-3 bg-card text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
-                          or sign in with email
-                        </span>
-                      </div>
+                          <div className="relative flex items-center justify-center mb-2.5">
+                            <div className="w-full border-t border-border" />
+                            <span className="absolute px-3 bg-card text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                              or sign in with email
+                            </span>
+                          </div>
+                        </>
+                      )}
 
                       {serverError && (
                         <div className="mb-3 p-3 rounded-xl bg-destructive/10 border border-destructive/30 flex items-start gap-2 text-xs text-destructive">
@@ -542,7 +575,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                             <input
                               type={showSignInPass ? 'text' : 'password'}
-                              placeholder="••••••••••••"
+                              placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                               {...loginForm.register('password')}
                               className={`w-full h-9 pl-10 pr-10 bg-muted/40 border ${
                                 loginForm.formState.errors.password ? 'border-destructive' : 'border-input focus:border-primary'
@@ -561,6 +594,11 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                             <p className="mt-0.5 text-xs text-destructive">{loginForm.formState.errors.password.message}</p>
                           )}
                         </div>
+
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                          <input type="checkbox" {...loginForm.register('remember')} className="rounded border-input text-primary focus:ring-primary/20" />
+                          <span>Remember me on this device</span>
+                        </label>
 
                         <button
                           type="submit"
@@ -600,7 +638,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
 
                       <button
                         type="button"
-                        onClick={handleGoogleAuth}
+                        onClick={() => handleOAuth('google')}
                         disabled={isGoogleLoading}
                         className="w-full h-8.5 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2.5 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] shadow-xs mb-2 cursor-pointer disabled:opacity-60"
                       >
@@ -703,7 +741,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                               <input
                                 type={showSignUpPass ? 'text' : 'password'}
-                                placeholder="••••••••••••"
+                                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                                 {...registerForm.register('password')}
                                 className={`w-full h-8.5 pl-9 pr-8 bg-muted/40 border ${
                                   registerForm.formState.errors.password ? 'border-destructive' : 'border-input focus:border-primary'
@@ -726,7 +764,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                               <input
                                 type={showConfirmPass ? 'text' : 'password'}
-                                placeholder="••••••••••••"
+                                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                                 {...registerForm.register('confirm_password')}
                                 className={`w-full h-8.5 pl-9 pr-8 bg-muted/40 border ${
                                   registerForm.formState.errors.confirm_password ? 'border-destructive' : 'border-input focus:border-primary'
@@ -854,7 +892,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-          title={`${brand.organization.name} — ${brand.organization.tagline}`}
+          title={`${brand.organization.name} â€” ${brand.organization.tagline}`}
         >
           <BrandLogo variant="org" size="xs" />
         </a>

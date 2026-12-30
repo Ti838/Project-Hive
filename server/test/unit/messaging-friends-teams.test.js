@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { errorHandler } from '../../middleware/errorHandler.js';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'projecthive-unit-test-secret-that-is-never-used-in-production';
@@ -83,19 +84,19 @@ test('messages helpers and handlers enforce room IDs and required inputs', async
   assert.equal(buildDirectRoomId('user-b', 'user-a'), 'user-a_user-b');
 
   const resRead = createResponse();
-  await markAsRead({ user: { id: 'u1' }, body: {} }, resRead, () => {});
+  await markAsRead({ user: { id: 'u1' }, body: {} }, resRead, (err) => errorHandler(err, {}, resRead));
   assert.equal(resRead.statusCode, 400);
 
   const resPin = createResponse();
-  await togglePinConversation({ user: { id: 'u1' }, params: {}, body: {} }, resPin, () => {});
+  await togglePinConversation({ user: { id: 'u1' }, params: {}, body: {} }, resPin, (err) => errorHandler(err, {}, resPin));
   assert.equal(resPin.statusCode, 400);
 
   const resDm = createResponse();
-  await sendDirectMessage({ user: { id: 'u1' }, body: { receiverId: 'u2', content: '   ' } }, resDm, () => {});
+  await sendDirectMessage({ user: { id: 'u1' }, body: { receiverId: 'u2', content: '   ' } }, resDm, (err) => errorHandler(err, {}, resDm));
   assert.equal(resDm.statusCode, 400);
 
   const resReact = createResponse();
-  await reactToMessage({ user: { id: 'u1' }, params: { id: 'm1' }, body: {} }, resReact, () => {});
+  await reactToMessage({ user: { id: 'u1' }, params: { id: 'm1' }, body: {} }, resReact, (err) => errorHandler(err, {}, resReact));
   assert.equal(resReact.statusCode, 400);
 });
 
@@ -103,19 +104,19 @@ test('friends graph and self-targeting guards enforce invariants', async () => {
   assert.equal(await computeRelationshipState('u1', 'u1'), 'SELF');
 
   const resReq = createResponse();
-  await sendFriendRequest({ user: { id: 'u1' }, params: { userId: 'u1' } }, resReq, () => {});
+  await sendFriendRequest({ user: { id: 'u1' }, params: { userId: 'u1' } }, resReq, (err) => errorHandler(err, {}, resReq));
   assert.equal(resReq.statusCode, 400);
 
   const resFollow = createResponse();
-  await followUser({ user: { id: 'u1' }, params: { userId: 'u1' } }, resFollow, () => {});
+  await followUser({ user: { id: 'u1' }, params: { userId: 'u1' } }, resFollow, (err) => errorHandler(err, {}, resFollow));
   assert.equal(resFollow.statusCode, 400);
 
   const resBlock = createResponse();
-  await blockUser({ user: { id: 'u1' }, params: { userId: 'u1' } }, resBlock, () => {});
+  await blockUser({ user: { id: 'u1' }, params: { userId: 'u1' } }, resBlock, (err) => errorHandler(err, {}, resBlock));
   assert.equal(resBlock.statusCode, 400);
 
   const resUnfriend = createResponse();
-  await unfriendUser({ user: { id: 'u1' }, params: {} }, resUnfriend, () => {});
+  await unfriendUser({ user: { id: 'u1' }, params: {} }, resUnfriend, (err) => errorHandler(err, {}, resUnfriend));
   assert.equal(resUnfriend.statusCode, 400);
 });
 
@@ -142,14 +143,14 @@ test('teams helpers and membership validation work cleanly', async () => {
   assert.equal(summary.hasPendingRequest, true);
 
   const resKickSelf = createResponse();
-  await kickMember({ user: { id: 'u1' }, params: { id: 't1', memberId: 'u1' } }, resKickSelf, () => {});
+  await kickMember({ user: { id: 'u1' }, params: { id: 't1', memberId: 'u1' } }, resKickSelf, (err) => errorHandler(err, {}, resKickSelf));
   assert.equal(resKickSelf.statusCode, 400);
 
   const resAddMissing = createResponse();
-  await addMember({ user: { id: 'u1' }, params: { id: 't1' }, body: {} }, resAddMissing, () => {});
+  await addMember({ user: { id: 'u1' }, params: { id: 't1' }, body: {} }, resAddMissing, (err) => errorHandler(err, {}, resAddMissing));
   assert.equal(resAddMissing.statusCode, 400);
 
   const resTransferSelf = createResponse();
-  await transferLeadership({ user: { id: 'u1' }, params: { id: 't1' }, body: { newLeaderId: 'u1' } }, resTransferSelf, () => {});
+  await transferLeadership({ user: { id: 'u1' }, params: { id: 't1' }, body: { newLeaderId: 'u1' } }, resTransferSelf, (err) => errorHandler(err, {}, resTransferSelf));
   assert.equal(resTransferSelf.statusCode, 400);
 });

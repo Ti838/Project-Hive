@@ -1,5 +1,5 @@
-'use client';
-// ─── ProjectHive Sidebar & Resizable Workspace Drawer ──────────────────────────
+﻿'use client';
+// â”€â”€â”€ ProjectHive Sidebar & Resizable Workspace Drawer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Rss, MessageSquare, Users, FolderKanban,
   Bell, Settings, LogOut, ChevronLeft, ChevronRight,
-  Bookmark, UserCircle, X, ShieldCheck, GripVertical, type LucideIcon,
+  Bookmark, UserCircle, X, ShieldCheck, GripVertical, GraduationCap, Mail, Search, History, Award, type LucideIcon,
 } from 'lucide-react';
 import { useAuthStore, useUIStore } from '@/lib/store';
 import { api } from '@/lib/api';
@@ -27,13 +27,19 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard',     label: 'Dashboard',    icon: LayoutDashboard },
+  { href: '/dashboard',     label: 'Dashboard',     icon: LayoutDashboard },
+  { href: '/search',        label: 'Search',        icon: Search },
   { href: '/feed',          label: 'Feed',          icon: Rss },
   { href: '/messages',      label: 'Messages',      icon: MessageSquare },
   { href: '/teams',         label: 'Teams',         icon: Users },
-  { href: '/showcase',      label: 'Projects',      icon: FolderKanban },
+  { href: '/projects/mine', label: 'My Projects',   icon: FolderKanban },
+  { href: '/showcase',      label: 'Showcase',      icon: FolderKanban },
+  { href: '/invitations',   label: 'Invitations',   icon: Mail },
+  { href: '/universities',  label: 'Universities',  icon: GraduationCap },
   { href: '/people',        label: 'People',        icon: UserCircle },
+  { href: '/mentor',        label: 'My Work',       icon: Award },
   { href: '/generator',     label: 'AI Studio',     isAi: true },
+  { href: '/ai-history',    label: 'AI History',    icon: History },
   { href: '/saved',         label: 'Saved',         icon: Bookmark },
   { href: '/notifications', label: 'Notifications', icon: Bell },
   { href: '/settings',      label: 'Settings',      icon: Settings },
@@ -133,7 +139,7 @@ export function Sidebar() {
 
   return (
     <>
-      {/* ─── Mobile Drawer Overlay ────────────────────────────────────────── */}
+      {/* â”€â”€â”€ Mobile Drawer Overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
@@ -213,7 +219,7 @@ export function Sidebar() {
         )}
       </AnimatePresence>
 
-      {/* ─── Desktop Resizable Sidebar ───────────────────────────────────── */}
+      {/* â”€â”€â”€ Desktop Resizable Sidebar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <motion.aside
         ref={sidebarRef}
         initial={false}
@@ -233,7 +239,7 @@ export function Sidebar() {
             onPointerDown={startResizing}
             onDoubleClick={() => setSidebarWidth(260)}
             style={{ touchAction: 'none' }}
-            title="Drag to resize sidebar • Double-click to reset"
+            title="Drag to resize sidebar â€¢ Double-click to reset"
             className={cn(
               'absolute top-0 right-0 w-1.5 h-full cursor-col-resize z-40 transition-colors group-hover/sidebar:bg-primary/20',
               'hover:w-2 hover:bg-primary/40 active:bg-primary',

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import { BRAND_CONFIG } from '@/lib/brandConfig';
@@ -40,9 +40,9 @@ const LIFECYCLE_STAGES = [
     icon: Video,
     color: 'from-amber-500/15 via-amber-500/5 to-transparent border-amber-500/30 text-amber-400',
     description:
-      'Hop into low-latency LiveKit SFU 4K video calls, collaborate in dedicated Socket.IO squad channels with audio notification chimes, and scaffold sprint specs with HiveMind AI.',
+      'Hop into low-latency LiveKit audio and video calls, collaborate in dedicated Socket.IO squad channels with audio notification chimes, and scaffold sprint specs with HiveMind AI.',
     capabilities: [
-      'LiveKit SFU 4K calling with spatial audio',
+      'LiveKit audio and video calling',
       'Persistent squad chat & live notification sound chimes',
       'HiveMind AI sprint PRDs & architecture generator'
     ]

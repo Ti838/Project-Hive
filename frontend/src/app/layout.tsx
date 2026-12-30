@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+﻿import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
@@ -13,8 +13,6 @@ const inter = Inter({
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
@@ -23,7 +21,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline} by ${BRAND_CONFIG.organization.name}`,
+  title: `${BRAND_CONFIG.name} â€” ${BRAND_CONFIG.tagline} by ${BRAND_CONFIG.organization.name}`,
   description: `${BRAND_CONFIG.description} A flagship product of ${BRAND_CONFIG.organization.name}.`,
   manifest: '/manifest.json',
   applicationName: BRAND_CONFIG.name,
