@@ -23,9 +23,10 @@ export default function PortfolioPage() {
   }, [id]);
 
   if (loading) return <div className="p-10 flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Loading...</div>;
-  if (error || !data?.user) return <div className="max-w-3xl mx-auto p-6 text-sm text-destructive">{error || 'Portfolio not available.'}</div>;
+  if (error || !(data?.profile || data?.user)) return <div className="max-w-3xl mx-auto p-6 text-sm text-destructive">{error || 'Portfolio not available.'}</div>;
 
-  const { user, projects = [] } = data;
+  const user = data.profile || data.user;
+  const projects = data.projects || [];
 
   return (
     <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
@@ -35,7 +36,7 @@ export default function PortfolioPage() {
           <div>
             <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
               {user.first_name} {user.last_name}
-              {user.university_verified_at && <Badge variant="emerald" size="sm"><CheckCircle2 className="w-3 h-3" /> Verified</Badge>}
+              {(user.universityVerified || user.university_verified_at) && <Badge variant="emerald" size="sm"><CheckCircle2 className="w-3 h-3" /> Verified</Badge>}
             </h1>
             <p className="text-sm text-muted-foreground">{[user.major, user.university].filter(Boolean).join(' • ')}</p>
           </div>

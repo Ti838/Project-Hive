@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -56,7 +56,7 @@ export function BentoGrid() {
             Every tool required to take ideas from <span className="bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent">zero to shipped</span>.
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-xl">
-            Forget juggling five disconnected tabs. {BRAND_CONFIG.name} unifies squad recruitment, 4K WebRTC calling, persistent chat, and AI sprint scaffolding into one deterministic operating system.
+            Forget juggling five disconnected tabs. {BRAND_CONFIG.name} unifies squad recruitment, WebRTC audio and video calling, persistent chat, and AI sprint scaffolding into one deterministic operating system.
           </p>
         </div>
 
@@ -85,7 +85,7 @@ export function BentoGrid() {
               <div className="flex items-center justify-between mb-3 text-xs text-muted-foreground">
                 <span className="font-semibold uppercase tracking-wider">Simulate Skill Filter:</span>
                 <span className="text-emerald-400 font-mono flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> 98.4% Match Algorithm
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Skill-Based Matching
                 </span>
               </div>
               <div className="flex flex-wrap gap-2 mb-4">

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -20,9 +20,9 @@ export function Showcase() {
 
   const tabs = [
     { id: 'squads', label: 'Squad Discovery', icon: Users, desc: 'Find teammates matched by university, major, and verified skills.' },
-    { id: 'calling', label: 'LiveKit 4K Calling', icon: Video, desc: 'Ultra-low latency SFU group calling with Picture-in-Picture.' },
+    { id: 'calling', label: 'LiveKit Video Calling', icon: Video, desc: 'Ultra-low latency SFU group calling with Picture-in-Picture.' },
     { id: 'chat', label: 'Real-Time Messaging', icon: MessageSquare, desc: 'WhatsApp-grade chat with delivery receipts and emoji reactions.' },
-    { id: 'ai', label: 'HiveMind AI Copilot', icon: Sparkles, desc: 'Cascading AI with Groq sub-500ms and Gemini Flash vision.' },
+    { id: 'ai', label: 'HiveMind AI Copilot', icon: Sparkles, desc: 'Cascading AI with Groq, Gemini, and OpenRouter providers.' },
     { id: 'kanban', label: 'Sprint Kanban & Wiki', icon: Kanban, desc: 'Notion-grade documentation and sprint deliverable tracking.' },
   ];
 

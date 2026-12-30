@@ -368,13 +368,13 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         Welcome back to your workspace.
                       </h2>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                        Collaborate with your squad, join LiveKit 4K video rooms, and scaffold your capstone with HiveMind AI.
+                        Collaborate with your squad, join LiveKit video rooms, and scaffold your capstone with HiveMind AI.
                       </p>
 
                       <div className="space-y-1.5 mt-3">
                         {[
                           { icon: Users, title: 'Smart Squad Matchmaking', desc: 'Find teammates across verified universities' },
-                          { icon: Video, title: 'LiveKit SFU 4K Calls', desc: 'Low-latency screen sharing and audio' },
+                          { icon: Video, title: 'LiveKit Audio & Video Calls', desc: 'Low-latency screen sharing and audio' },
                           { icon: Sparkles, title: 'HiveMind AI Copilot', desc: 'Groq & Gemini Flash sprint assistance' },
                           { icon: ShieldCheck, title: 'Zero-Trust Security', desc: 'PostgreSQL Row-Level Security isolation' },
                         ].map((item, idx) => (
