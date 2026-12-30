@@ -12,11 +12,12 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
     let lenis: Lenis | null = null;
     let handleAnchorClick: ((e: MouseEvent) => void) | null = null;
     let onTick: ((time: number) => void) | null = null;
 
-    if (!isReducedMotion) {
+    if (!isReducedMotion && !isTouchDevice) {
       lenis = new Lenis({
         duration: 1.2,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
