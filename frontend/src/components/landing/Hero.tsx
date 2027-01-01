@@ -1,100 +1,154 @@
-﻿'use client';
+'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useBrandStore } from '@/lib/brandConfig';
-import { ArrowRight, Users, CheckCircle2, ShieldCheck, Cpu } from 'lucide-react';
+import { ArrowRight, Users, ShieldCheck, Cpu, Layers } from 'lucide-react';
 import { HeroWorkspacePreview } from './HeroWorkspacePreview';
+
+interface LiveStats {
+  users: number;
+  teams: number;
+  projects: number;
+  universities: number;
+}
 
 export function Hero() {
   const brand = useBrandStore((state) => state.brand);
-  return (
-    <section className="relative min-h-screen w-full flex flex-col items-center justify-start overflow-hidden pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] sm:w-[900px] h-[500px] bg-gradient-to-tr from-indigo-600/20 via-purple-600/15 to-amber-500/15 blur-[120px] rounded-full opacity-70" />
-        <div className="absolute top-1/2 right-10 w-[400px] h-[400px] bg-blue-600/10 blur-[100px] rounded-full" />
-        <div className="absolute top-1/3 left-10 w-[400px] h-[400px] bg-amber-500/10 blur-[100px] rounded-full" />
-      </div>
+  const [stats, setStats] = useState<LiveStats | null>(null);
 
+  useEffect(() => {
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
+    if (!apiBase) return;
+    const url = apiBase.endsWith('/api') ? `${apiBase}/stats` : `${apiBase}/api/stats`;
+    let active = true;
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.ok) {
+          setStats({
+            users: Number(d.users) || 0,
+            teams: Number(d.teams) || 0,
+            projects: Number(d.projects) || 0,
+            universities: Number(d.universities) || 0,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  return (
+    <section className="relative w-full flex flex-col items-center justify-start overflow-hidden pt-28 sm:pt-36 pb-20 px-4 sm:px-6 lg:px-8 border-b border-border/60">
+      {/* Subtle architectural grid (Vercel-inspired, no rainbow blobs) */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.07]"
+        className="absolute inset-0 pointer-events-none opacity-[0.35] dark:opacity-[0.18]"
         style={{
-          backgroundImage: 'radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)',
-          backgroundSize: '32px 32px',
+          backgroundImage:
+            'linear-gradient(to right, var(--color-border) 1px, transparent 1px), linear-gradient(to bottom, var(--color-border) 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+          maskImage: 'radial-gradient(ellipse 75% 55% at 50% 0%, #000 50%, transparent 100%)',
+          WebkitMaskImage: 'radial-gradient(ellipse 75% 55% at 50% 0%, #000 50%, transparent 100%)',
         }}
       />
 
-      <div className="relative z-10 max-w-5xl mx-auto flex flex-col items-center text-center">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 backdrop-blur-md shadow-sm mb-6 transition-transform hover:scale-105 cursor-pointer">
-          <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
-          <span className="text-xs font-semibold text-primary tracking-wide">{brand.name} is Live</span>
-          <span className="text-muted-foreground/60 text-xs">•</span>
-          <span className="text-xs text-muted-foreground hidden sm:inline">{brand.tagline}</span>
-          <ArrowRight className="w-3.5 h-3.5 text-primary" />
-        </div>
+      <div className="relative z-10 max-w-4xl mx-auto flex flex-col items-center text-center">
+        <Link
+          href="/features"
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-background border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors mb-7"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span className="text-foreground font-semibold">{brand.name}</span>
+          <span className="text-border">|</span>
+          <span>Student Collaboration Infrastructure</span>
+          <ArrowRight className="w-3 h-3" />
+        </Link>
 
-        <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-foreground leading-[1.08] text-balance max-w-4xl">
-          Find Your Team. <br className="hidden sm:inline" />
-          Build Your Capstone. <br className="hidden sm:inline" />
-          <span className="bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-500 bg-clip-text text-transparent">
-            Ship Your Future.
-          </span>
+        <h1 className="text-4xl sm:text-6xl lg:text-[68px] font-bold tracking-[-0.04em] text-foreground leading-[1.04] text-balance">
+          Build university projects.{' '}
+          <span className="text-muted-foreground font-semibold">Ship together.</span>
         </h1>
 
-        <p className="mt-6 text-base sm:text-xl text-muted-foreground font-normal max-w-2xl text-balance leading-relaxed">
-          The all-in-one university incubation platform connecting student developers, designers, and researchers with squad workspaces, LiveKit SFU calling, and AI assistance.
+        <p className="mt-6 text-base sm:text-lg text-muted-foreground max-w-2xl text-balance leading-relaxed">
+          One workspace for student teams to form squads, run Kanban sprints, share files, talk on LiveKit calls, plan with AI, and publish verified portfolios.
         </p>
 
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto">
+        <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
           <Link
             href="/register"
-            className="group relative flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-primary text-primary-foreground font-semibold text-base transition-all duration-200 hover:shadow-[0_0_30px_-5px_rgba(99,102,241,0.5)] hover:scale-[1.02] w-full sm:w-auto"
+            className="inline-flex items-center justify-center gap-2 h-11 px-7 rounded-full bg-foreground text-background font-medium text-sm transition-opacity hover:opacity-90 w-full sm:w-auto"
           >
-            <span>Get Started Free</span>
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            <span>Start Building Free</span>
+            <ArrowRight className="w-4 h-4" />
           </Link>
 
           <Link
-            href="/teams"
-            className="flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-secondary/80 hover:bg-secondary border border-border text-foreground font-medium text-base transition-all duration-200 hover:scale-[1.02] w-full sm:w-auto backdrop-blur-md"
+            href="/projects"
+            className="inline-flex items-center justify-center gap-2 h-11 px-7 rounded-full bg-background border border-border text-foreground font-medium text-sm transition-colors hover:bg-muted w-full sm:w-auto"
           >
-            <Users className="w-4 h-4 text-primary" />
-            <span>Explore Squads</span>
+            <Users className="w-4 h-4 text-muted-foreground" />
+            <span>Explore Projects</span>
           </Link>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-6 text-xs text-muted-foreground/80 font-medium">
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Free for university students
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-foreground" /> Any email or Google sign-in
           </span>
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-indigo-500" /> Supabase PostgreSQL + RLS
+          <span className="inline-flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-foreground" /> Kanban, Docs, Files &amp; Calls
           </span>
-          <span className="flex items-center gap-1.5">
-            <Cpu className="w-4 h-4 text-purple-500" /> Groq &amp; Gemini AI integration
+          <span className="inline-flex items-center gap-1.5">
+            <Cpu className="w-3.5 h-3.5 text-foreground" /> Groq &amp; Gemini AI Copilot
           </span>
         </div>
       </div>
 
-      <HeroWorkspacePreview />
+      <div className="relative z-10 w-full mt-14">
+        <HeroWorkspacePreview />
+      </div>
 
-      <div className="relative z-10 w-full max-w-5xl mt-12 sm:mt-16 mx-auto grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 text-center">
-        <div className="p-3.5 sm:p-4 rounded-xl border border-border/60 bg-card/40 backdrop-blur-md">
-          <div className="text-lg sm:text-2xl font-extrabold text-foreground">Supabase</div>
-          <div className="text-[11px] sm:text-xs text-muted-foreground mt-1 font-medium">Row-Level Security Enabled</div>
-        </div>
-        <div className="p-3.5 sm:p-4 rounded-xl border border-border/60 bg-card/40 backdrop-blur-md">
-          <div className="text-lg sm:text-2xl font-extrabold text-foreground">LiveKit SFU</div>
-          <div className="text-[11px] sm:text-xs text-muted-foreground mt-1 font-medium">Managed WebRTC Calling</div>
-        </div>
-        <div className="p-3.5 sm:p-4 rounded-xl border border-border/60 bg-card/40 backdrop-blur-md">
-          <div className="text-lg sm:text-2xl font-extrabold text-foreground">Socket.IO</div>
-          <div className="text-[11px] sm:text-xs text-muted-foreground mt-1 font-medium">Real-Time Messaging Hub</div>
-        </div>
-        <div className="p-3.5 sm:p-4 rounded-xl border border-border/60 bg-card/40 backdrop-blur-md">
-          <div className="text-lg sm:text-2xl font-extrabold text-foreground">HiveMind AI</div>
-          <div className="text-[11px] sm:text-xs text-muted-foreground mt-1 font-medium">Groq, Gemini &amp; OpenRouter</div>
-        </div>
+      {/* Live platform metrics strip (falls back cleanly to verified stack capabilities) */}
+      <div className="relative z-10 w-full max-w-5xl mt-14 mx-auto grid grid-cols-2 md:grid-cols-4 border border-border rounded-2xl overflow-hidden bg-card/60 divide-x divide-y md:divide-y-0 divide-border">
+        {stats ? (
+          <>
+            <div className="p-5 text-center">
+              <div className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">{stats.users}</div>
+              <div className="text-xs text-muted-foreground mt-1">Registered Builders</div>
+            </div>
+            <div className="p-5 text-center">
+              <div className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">{stats.projects}</div>
+              <div className="text-xs text-muted-foreground mt-1">Public Projects</div>
+            </div>
+            <div className="p-5 text-center">
+              <div className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">{stats.teams}</div>
+              <div className="text-xs text-muted-foreground mt-1">Active Teams</div>
+            </div>
+            <div className="p-5 text-center">
+              <div className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">{stats.universities}</div>
+              <div className="text-xs text-muted-foreground mt-1">Universities Represented</div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="p-5 text-center">
+              <div className="text-base sm:text-lg font-semibold text-foreground">PostgreSQL + RLS</div>
+              <div className="text-xs text-muted-foreground mt-1">Row-Level Security</div>
+            </div>
+            <div className="p-5 text-center">
+              <div className="text-base sm:text-lg font-semibold text-foreground">LiveKit SFU</div>
+              <div className="text-xs text-muted-foreground mt-1">WebRTC Audio &amp; Video</div>
+            </div>
+            <div className="p-5 text-center">
+              <div className="text-base sm:text-lg font-semibold text-foreground">Socket.IO</div>
+              <div className="text-xs text-muted-foreground mt-1">Real-Time Messaging</div>
+            </div>
+            <div className="p-5 text-center">
+              <div className="text-base sm:text-lg font-semibold text-foreground">Multi-Model AI</div>
+              <div className="text-xs text-muted-foreground mt-1">Groq, Gemini &amp; OpenRouter</div>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

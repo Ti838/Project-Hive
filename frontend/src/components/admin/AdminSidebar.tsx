@@ -94,15 +94,15 @@ export function AdminSidebar({
                 className={cn(
                   'flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all group cursor-pointer',
                   isActive
-                    ? 'bg-primary/15 text-primary font-bold border border-primary/30 shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                    ? 'bg-foreground text-background font-semibold'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
                 )}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={cn(
-                      'w-4 h-4 shrink-0 transition-transform group-hover:scale-110',
-                      isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
+                      'w-4 h-4 shrink-0',
+                      isActive ? 'text-background' : 'text-muted-foreground group-hover:text-foreground'
                     )}
                   />
                   <span className="truncate">{item.name}</span>
