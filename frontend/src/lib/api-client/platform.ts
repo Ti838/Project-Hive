@@ -71,6 +71,22 @@ export const workspaceApi = {
   listFeedback: (projectId: string) => request<{ feedback: any[] }>(`/projects/${projectId}/workspace/feedback`),
   createFeedback: (projectId: string, body: { content: string; category?: string }) =>
     request<{ feedback: any }>(`/projects/${projectId}/workspace/feedback`, { method: 'POST', body: JSON.stringify(body) }),
+  listApplications: (projectId: string) => request<{ applications: any[] }>(`/projects/${projectId}/applications`),
+  reviewApplication: (projectId: string, applicationId: string, decision: 'accept' | 'reject') =>
+    request<{ message: string }>(`/projects/${projectId}/applications/${applicationId}/${decision}`, { method: 'POST' }),
+  listInvitations: (projectId: string) => request<{ invitations: any[] }>(`/projects/${projectId}/invitations`),
+  inviteMember: (projectId: string, body: { userId: string; role?: 'member' | 'co_leader' | 'mentor'; message?: string }) =>
+    request<{ invitation: any }>(`/projects/${projectId}/invitations`, { method: 'POST', body: JSON.stringify(body) }),
+  cancelInvitation: (projectId: string, invitationId: string) =>
+    request<{ message: string }>(`/projects/${projectId}/invitations/${invitationId}`, { method: 'DELETE' }),
+  removeMember: (projectId: string, userId: string) =>
+    request<{ message: string }>(`/projects/${projectId}/members/${userId}`, { method: 'DELETE' }),
+  changeStatus: (projectId: string, status: string) =>
+    request<{ project: any }>(`/projects/${projectId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  deleteProject: (projectId: string) =>
+    request<{ message: string }>(`/projects/${projectId}`, { method: 'DELETE' }),
+  restoreProject: (projectId: string) =>
+    request<{ project: any }>(`/projects/${projectId}/restore`, { method: 'POST' }),
 };
 
 export const platformApi = {

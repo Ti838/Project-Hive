@@ -11,8 +11,9 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
+import { WorkspaceTeamTab, WorkspaceSettingsTab } from '@/components/workspace/WorkspaceTeamSettingsTabs';
 
-type Tab = 'overview' | 'board' | 'milestones' | 'calendar' | 'files' | 'docs' | 'activity' | 'analytics' | 'ai-plan';
+type Tab = 'overview' | 'board' | 'milestones' | 'calendar' | 'team' | 'files' | 'docs' | 'activity' | 'analytics' | 'ai-plan' | 'settings';
 const COLUMNS = ['todo', 'in_progress', 'review', 'done'] as const;
 
 export default function ProjectWorkspacePage() {
@@ -242,7 +243,7 @@ export default function ProjectWorkspacePage() {
   const tabs: Array<[Tab, string]> = [
     ['overview', 'Overview'], ['board', 'Kanban'], ['milestones', 'Milestones'],
     ['calendar', 'Calendar'], ['files', 'Files'], ['docs', 'Docs'],
-    ['activity', 'Activity'], ['analytics', 'Analytics'], ['ai-plan', 'AI Plan'],
+    ['team', 'Team'], ['activity', 'Activity'], ['analytics', 'Analytics'], ['ai-plan', 'AI Plan'], ['settings', 'Settings'],
   ];
 
   return (
@@ -506,6 +507,14 @@ export default function ProjectWorkspacePage() {
             </div>
           )}
         </div>
+      )}
+
+      {tab === 'team' && (
+        <WorkspaceTeamTab projectId={id} overview={overview} onReload={loadAll} onError={setError} />
+      )}
+
+      {tab === 'settings' && (
+        <WorkspaceSettingsTab projectId={id} overview={overview} onReload={loadAll} onError={setError} />
       )}
 
       {selectedTaskId && (
