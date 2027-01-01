@@ -133,7 +133,7 @@ export function UserSecurityCenter({
 
   return (
     <div className="space-y-6">
-      {/* â”€â”€â”€ 1. Account Protection Header Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ─── 1. Account Protection Header Card ────────────────────────── */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/50 pb-5">
           <div>
@@ -226,7 +226,7 @@ export function UserSecurityCenter({
         </div>
       </div>
 
-      {/* â”€â”€â”€ 2. Password Hardening & Change â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ─── 2. Password Hardening & Change ────────────────────────────── */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xs">
         <div className="flex items-center justify-between border-b border-border/50 pb-4">
           <div className="flex items-center gap-2">
@@ -244,7 +244,7 @@ export function UserSecurityCenter({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+              placeholder="••••••••••••"
               className="w-full h-10 px-3.5 bg-muted/50 rounded-xl text-sm border border-transparent focus:border-primary focus:outline-none transition-colors"
             />
           </div>
@@ -322,7 +322,7 @@ export function UserSecurityCenter({
         </form>
       </div>
 
-      {/* â”€â”€â”€ 3. Active Devices & Sessions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ─── 3. Active Devices & Sessions ──────────────────────────────── */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/50 pb-4">
           <div>
@@ -390,9 +390,9 @@ export function UserSecurityCenter({
 
                   <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground font-mono">
                     <span>IP: {sess.ip_address}</span>
-                    <span>â€¢</span>
+                    <span>•</span>
                     <span>{sess.city || 'Campus'}, {sess.country || 'BD'}</span>
-                    <span>â€¢</span>
+                    <span>•</span>
                     <span>Active: {new Date(sess.last_active_at || sess.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
                 </div>
@@ -412,7 +412,7 @@ export function UserSecurityCenter({
         </div>
       </div>
 
-      {/* â”€â”€â”€ 4. Data Privacy & Account Deletion â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ─── 4. Data Privacy & Account Deletion ────────────────────────── */}
       <div className="bg-card border border-border/70 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xs">
         <h3 className="text-base font-semibold text-foreground flex items-center gap-2 border-b border-border/50 pb-4">
           <Globe className="w-4 h-4 text-primary" /> Data Governance & Account Rights

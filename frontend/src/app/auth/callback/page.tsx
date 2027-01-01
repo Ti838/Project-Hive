@@ -1,5 +1,5 @@
 ﻿'use client';
-// â”€â”€â”€ OAuth Callback Handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── OAuth Callback Handler ───────────────────────────────────────────────────
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -125,14 +125,14 @@ function AuthCallbackContent() {
       </div>
 
       <h1 className="text-2xl font-bold tracking-tight">
-        {status === 'loading' && 'Authenticating with Hiveâ€¦'}
+        {status === 'loading' && 'Authenticating with Hive…'}
         {status === 'success' && 'Signed In Successfully!'}
         {status === 'error' && 'Authentication Failed'}
       </h1>
 
       <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
         {status === 'loading' && 'Please wait while we verify your credentials and initialize your session.'}
-        {status === 'success' && `Welcome back! Redirecting you to your ${BRAND_CONFIG.name} dashboardâ€¦`}
+        {status === 'success' && `Welcome back! Redirecting you to your ${BRAND_CONFIG.name} dashboard…`}
         {status === 'error' && (errorMessage || 'Could not complete sign-in. Please try again.')}
       </p>
 
@@ -158,7 +158,7 @@ export default function AuthCallbackPage() {
           <div className="w-16 h-16 bg-primary/10 rounded-3xl flex items-center justify-center text-primary">
             <Loader2 className="w-8 h-8 animate-spin" />
           </div>
-          <p className="text-sm text-muted-foreground">Initializing OAuth sessionâ€¦</p>
+          <p className="text-sm text-muted-foreground">Initializing OAuth session…</p>
         </div>
       }>
         <AuthCallbackContent />

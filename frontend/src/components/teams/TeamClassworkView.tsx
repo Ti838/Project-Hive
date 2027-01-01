@@ -1,5 +1,5 @@
 ﻿'use client';
-// â”€â”€â”€ Team Classwork View (Google Classroom & Canvas Grade) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Team Classwork View (Google Classroom & Canvas Grade) ────────────────────
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -162,7 +162,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
 
   return (
     <div className="space-y-6">
-      {/* â”€â”€ Google Classroom-Grade Academic Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Google Classroom-Grade Academic Banner ─────────────────────── */}
       <div className="surface-glass rounded-3xl p-6 sm:p-8 border border-foreground/10 shadow-xl relative overflow-hidden bg-card/60 backdrop-blur-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -218,7 +218,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                   {data.courseCode}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Instructor: <span className="font-semibold text-foreground/80">{data.instructor}</span> â€¢ Team Project Track
+                  Instructor: <span className="font-semibold text-foreground/80">{data.instructor}</span> • Team Project Track
                 </p>
               </div>
             )}
@@ -243,7 +243,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         </div>
       </div>
 
-      {/* â”€â”€ Deliverables Section Header & Add Milestone Action â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Deliverables Section Header & Add Milestone Action ───────────── */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Award className="w-4 h-4 text-primary" />
@@ -261,7 +261,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         )}
       </div>
 
-      {/* â”€â”€ Deliverables Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Deliverables Grid ────────────────────────────────────────────── */}
       <div className="space-y-3.5">
         {deliverables.map((d, index) => {
           const isSubmitted = d.status === 'submitted';
@@ -326,7 +326,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:underline"
                     >
-                      <Link2 className="w-3 h-3" /> View Submitted Artifact ({d.submissionUrl.replace(/^https?:\/\//, '').slice(0, 32)}â€¦)
+                      <Link2 className="w-3 h-3" /> View Submitted Artifact ({d.submissionUrl.replace(/^https?:\/\//, '').slice(0, 32)}…)
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -365,7 +365,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         })}
       </div>
 
-      {/* â”€â”€ Turn In Submission Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Turn In Submission Modal ────────────────────────────────────── */}
       <AnimatePresence>
         {submittingDeliv && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md">
@@ -420,7 +420,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 tap-press transition-all shadow-md"
                 >
-                  {saving ? 'Submittingâ€¦' : 'Submit Deliverable'}
+                  {saving ? 'Submitting…' : 'Submit Deliverable'}
                 </button>
               </div>
             </motion.div>
@@ -428,7 +428,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
         )}
       </AnimatePresence>
 
-      {/* â”€â”€ Add Academic Milestone Modal (Leader Only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Add Academic Milestone Modal (Leader Only) ───────────────────── */}
       <AnimatePresence>
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md">
@@ -487,7 +487,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                     rows={3}
                     value={newRubric}
                     onChange={(e) => setNewRubric(e.target.value)}
-                    placeholder="List expected deliverables, architecture guidelines, or rubric checkpointsâ€¦"
+                    placeholder="List expected deliverables, architecture guidelines, or rubric checkpoints…"
                     className="w-full text-xs bg-muted/60 rounded-xl p-3 border border-foreground/10 focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -505,7 +505,7 @@ export function TeamClassworkView({ teamId, team, isLeader, isMember, onUpdate }
                     disabled={saving}
                     className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 tap-press transition-all shadow-md"
                   >
-                    {saving ? 'Creatingâ€¦' : 'Create Milestone'}
+                    {saving ? 'Creating…' : 'Create Milestone'}
                   </button>
                 </div>
               </form>

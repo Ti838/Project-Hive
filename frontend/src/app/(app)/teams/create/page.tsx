@@ -1,5 +1,5 @@
 ﻿'use client';
-// â”€â”€â”€ Create Team Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Create Team Page ──────────────────────────────────────────────────────────
 
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -121,7 +121,7 @@ export default function CreateTeamPage() {
           <textarea
             {...register('description')}
             rows={3}
-            placeholder="Describe what your team is building and what kind of teammates you're looking forâ€¦"
+            placeholder="Describe what your team is building and what kind of teammates you're looking for…"
             className={cn(
               'w-full min-h-[96px] text-base sm:text-sm bg-muted rounded-xl p-4 border focus:outline-none focus:border-primary transition-colors resize-none',
               errors.description ? 'border-destructive' : 'border-transparent'
@@ -201,7 +201,7 @@ export default function CreateTeamPage() {
           className="w-full h-12 flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-sm active:scale-[0.99]"
         >
           {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
-          {isSubmitting ? 'Creating Teamâ€¦' : 'Launch Team'}
+          {isSubmitting ? 'Creating Team…' : 'Launch Team'}
         </button>
       </form>
     </div>

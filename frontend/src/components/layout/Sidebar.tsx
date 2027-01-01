@@ -1,5 +1,5 @@
 ﻿'use client';
-// â”€â”€â”€ ProjectHive Sidebar & Resizable Workspace Drawer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── ProjectHive Sidebar & Resizable Workspace Drawer ──────────────────────────
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
@@ -139,7 +139,7 @@ export function Sidebar() {
 
   return (
     <>
-      {/* â”€â”€â”€ Mobile Drawer Overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ─── Mobile Drawer Overlay ────────────────────────────────────────── */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
@@ -219,7 +219,7 @@ export function Sidebar() {
         )}
       </AnimatePresence>
 
-      {/* â”€â”€â”€ Desktop Resizable Sidebar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ─── Desktop Resizable Sidebar ───────────────────────────────────── */}
       <motion.aside
         ref={sidebarRef}
         initial={false}
@@ -239,7 +239,7 @@ export function Sidebar() {
             onPointerDown={startResizing}
             onDoubleClick={() => setSidebarWidth(260)}
             style={{ touchAction: 'none' }}
-            title="Drag to resize sidebar â€¢ Double-click to reset"
+            title="Drag to resize sidebar • Double-click to reset"
             className={cn(
               'absolute top-0 right-0 w-1.5 h-full cursor-col-resize z-40 transition-colors group-hover/sidebar:bg-primary/20',
               'hover:w-2 hover:bg-primary/40 active:bg-primary',

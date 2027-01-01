@@ -1,5 +1,5 @@
 ﻿'use client';
-// â”€â”€â”€ ProjectHive â€” Call Store (Zustand Global State) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── ProjectHive — Call Store (Zustand Global State) ───────────────────────────
 
 import { create } from 'zustand';
 import { api } from '@/lib/api';
@@ -123,7 +123,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
   selectedVideoInput: '',
   availableDevices: { audioInputs: [], audioOutputs: [], videoInputs: [] },
 
-  // â”€â”€ Start Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Start Call ─────────────────────────────────────────────────────────────
   startCall: async ({ scope, targetId, callType, targetUser, targetTeam, targetProject, socketEmit }) => {
     try {
       set({
@@ -196,7 +196,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     }
   },
 
-  // â”€â”€ Receive Incoming Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Receive Incoming Call ──────────────────────────────────────────────────
   handleIncomingCall: (event) => {
     // If user is already active in another call, decline or ignore
     if (get().status === 'CONNECTED' || get().status === 'CONNECTING') {
@@ -213,7 +213,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     });
   },
 
-  // â”€â”€ Accept Incoming Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Accept Incoming Call ───────────────────────────────────────────────────
   acceptCall: async (socketEmit) => {
     const invite = get().incomingInvite;
     if (!invite) return false;
@@ -266,7 +266,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     }
   },
 
-  // â”€â”€ Reject Incoming Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Reject Incoming Call ───────────────────────────────────────────────────
   rejectCall: (socketEmit) => {
     const invite = get().incomingInvite;
     if (invite && socketEmit && invite.callerId) {
@@ -279,7 +279,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     setTimeout(() => get().resetCallState(), 1200);
   },
 
-  // â”€â”€ Cancel Outgoing Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Cancel Outgoing Call ───────────────────────────────────────────────────
   cancelCall: (socketEmit) => {
     const session = get().session;
     if (session && socketEmit && session.targetId) {
@@ -292,7 +292,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     setTimeout(() => get().resetCallState(), 1200);
   },
 
-  // â”€â”€ End Active Call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── End Active Call ────────────────────────────────────────────────────────
   endCall: (socketEmit) => {
     const session = get().session;
     if (session) {
@@ -308,7 +308,7 @@ export const useCallStore = create<CallStoreState>()((set, get) => ({
     setTimeout(() => get().resetCallState(), 1200);
   },
 
-  // â”€â”€ Modifiers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Modifiers ──────────────────────────────────────────────────────────────
   setViewMode: (viewMode) => set({ viewMode }),
   setStatus: (status) => set({ status }),
   setSession: (session) => set({ session }),

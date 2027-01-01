@@ -39,6 +39,8 @@ export function Footer() {
                 <li><Link href="/showcase" className="hover:text-foreground transition-colors">Project Showcase</Link></li>
                 <li><Link href="/feed" className="hover:text-foreground transition-colors">Activity Feed</Link></li>
                 <li><Link href="/generator" className="hover:text-foreground transition-colors">HiveMind AI</Link></li>
+                <li><Link href="/universities" className="hover:text-foreground transition-colors">Universities</Link></li>
+                <li><Link href="/features" className="hover:text-foreground transition-colors">Features</Link></li>
               </ul>
             </div>
 
@@ -59,6 +61,8 @@ export function Footer() {
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link></li>
                 <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link></li>
+                <li><Link href="/about" className="hover:text-foreground transition-colors">About</Link></li>
+                <li><Link href="/contact" className="hover:text-foreground transition-colors">Contact</Link></li>
                 <li><Link href="/help" className="hover:text-foreground transition-colors">Help & Support</Link></li>
               </ul>
             </div>

@@ -81,7 +81,7 @@ export function Hero() {
       <div className="relative z-10 w-full max-w-5xl mt-12 sm:mt-16 mx-auto grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 text-center">
         <div className="p-3.5 sm:p-4 rounded-xl border border-border/60 bg-card/40 backdrop-blur-md">
           <div className="text-lg sm:text-2xl font-extrabold text-foreground">Supabase</div>
-          <div className="text-[11px] sm:text-xs text-muted-foreground mt-1 font-medium">35 RLS-Enabled Tables</div>
+          <div className="text-[11px] sm:text-xs text-muted-foreground mt-1 font-medium">Row-Level Security Enabled</div>
         </div>
         <div className="p-3.5 sm:p-4 rounded-xl border border-border/60 bg-card/40 backdrop-blur-md">
           <div className="text-lg sm:text-2xl font-extrabold text-foreground">LiveKit SFU</div>

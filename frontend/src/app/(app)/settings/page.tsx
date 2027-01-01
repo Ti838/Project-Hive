@@ -220,22 +220,16 @@ export default function SettingsPage() {
   const handleExportData = async () => {
     setExporting(true);
     try {
-      const [userRes, projectsRes] = await Promise.allSettled([
-        api.users.me(),
-        api.projects.list({}),
-      ]);
-
-      const myProjects = projectsRes.status === 'fulfilled' && projectsRes.value.ok
-        ? (projectsRes.value.projects || []).filter((p) => p.owner_id === user?.id || p.creator_id === user?.id)
-        : [];
-
+      const exportRes = await api.users.exportData();
+      if (!exportRes.ok) {
+        showToast(exportRes.error || 'Failed to export data');
+        return;
+      }
       const exportBundle = {
         exportedAt: new Date().toISOString(),
         platform: `${BRAND_CONFIG.name} Collaboration Engine`,
         version: BRAND_CONFIG.version,
-        user: userRes.status === 'fulfilled' && userRes.value.ok ? userRes.value : user,
-        authoredProjects: myProjects,
-        settings: user?.settings || {},
+        ...exportRes,
       };
 
       const blob = new Blob([JSON.stringify(exportBundle, null, 2)], { type: 'application/json' });
@@ -417,7 +411,7 @@ export default function SettingsPage() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl surface-floating border border-foreground/10 text-white text-xs font-semibold shadow-2xl"
+            className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-card border border-border text-foreground text-xs font-semibold shadow-2xl"
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{toastMessage}</span>

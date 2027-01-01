@@ -1,14 +1,14 @@
-﻿// â”€â”€ Admin Authentication Controller â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+﻿// ── Admin Authentication Controller ─────────────────────────────────────────
 // Industrial-level: Admin credentials live ONLY in .env, not in the DB.
 // Regular users can NEVER log in through this endpoint.
-// Admin does NOT need a user account â€” fully independent auth system.
+// Admin does NOT need a user account — fully independent auth system.
 import crypto from 'crypto';
 import bcryptjs from 'bcryptjs';
 import { keySigner } from '../services/crypto/keySigner.service.js';
 import { supabaseAdmin } from '../config/supabase.js';
 import { startSession } from '../services/session.service.js';
 
-// â”€â”€ Brute-force rate limiter for admin login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Brute-force rate limiter for admin login ─────────────────────────────────
 const loginAttempts = new Map();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
@@ -74,7 +74,7 @@ export async function adminLogin(req, res) {
         { expiresIn: process.env.ADMIN_JWT_EXPIRES_IN || '24h' }
       );
 
-      console.log('[Admin] ðŸ‘‘ Root Admin logged in:', ADMIN_EMAIL);
+      console.log('[Admin] 👑 Root Admin logged in:', ADMIN_EMAIL);
 
       const isProd = process.env.NODE_ENV === 'production';
       res.cookie('accessToken', token, {
@@ -134,7 +134,7 @@ export async function adminLogin(req, res) {
 
     const { accessToken: token, refreshToken } = await startSession(req, res, dbUser, { remember: true });
 
-    console.log('[Admin] ðŸ‘‘ DB Admin logged in:', dbUser.email);
+    console.log('[Admin] 👑 DB Admin logged in:', dbUser.email);
 
     const adminUser = {
       id: dbUser.id,

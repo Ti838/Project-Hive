@@ -346,7 +346,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
           />
         ) : (
           <div className="w-full grid lg:grid-cols-12 gap-5 lg:gap-7 items-stretch bg-card border border-border rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-2xl lg:h-full lg:max-h-[540px] overflow-hidden">
-            {/* Left Brand Panel (Desktop) â€” slides smoothly in place without height jump or clipping */}
+            {/* Left Brand Panel (Desktop) — slides smoothly in place without height jump or clipping */}
             <div className="hidden lg:block lg:col-span-5 h-full overflow-hidden">
               <AnimatePresence mode="wait" custom={direction} initial={false}>
                 {mode === 'signin' ? (
@@ -416,7 +416,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
               </AnimatePresence>
             </div>
 
-            {/* Right Form Container â€” wider width & constant viewport-fit height */}
+            {/* Right Form Container — wider width & constant viewport-fit height */}
             <div className="lg:col-span-7 flex flex-col min-h-0 h-full px-1 sm:px-4 max-w-xl mx-auto w-full">
               {/* Top Sliding Mode Pill Switcher */}
               <div className="flex items-center justify-between gap-3 mb-2 shrink-0">
@@ -575,7 +575,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                             <input
                               type={showSignInPass ? 'text' : 'password'}
-                              placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                              placeholder="••••••••••••"
                               {...loginForm.register('password')}
                               className={`w-full h-9 pl-10 pr-10 bg-muted/40 border ${
                                 loginForm.formState.errors.password ? 'border-destructive' : 'border-input focus:border-primary'
@@ -741,7 +741,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                               <input
                                 type={showSignUpPass ? 'text' : 'password'}
-                                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                                placeholder="••••••••••••"
                                 {...registerForm.register('password')}
                                 className={`w-full h-8.5 pl-9 pr-8 bg-muted/40 border ${
                                   registerForm.formState.errors.password ? 'border-destructive' : 'border-input focus:border-primary'
@@ -764,7 +764,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                               <input
                                 type={showConfirmPass ? 'text' : 'password'}
-                                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                                placeholder="••••••••••••"
                                 {...registerForm.register('confirm_password')}
                                 className={`w-full h-8.5 pl-9 pr-8 bg-muted/40 border ${
                                   registerForm.formState.errors.confirm_password ? 'border-destructive' : 'border-input focus:border-primary'
@@ -892,7 +892,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-          title={`${brand.organization.name} â€” ${brand.organization.tagline}`}
+          title={`${brand.organization.name} — ${brand.organization.tagline}`}
         >
           <BrandLogo variant="org" size="xs" />
         </a>
