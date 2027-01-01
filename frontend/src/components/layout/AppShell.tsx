@@ -68,7 +68,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           className={cn(
             'flex-1 min-h-0 focus:outline-none',
             hasInternalScroll
-              ? 'h-full overflow-hidden flex flex-col'
+              ? 'h-full overflow-hidden flex flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom,16px))] md:pb-0'
               : 'overflow-y-auto overflow-x-hidden touch-auto scroll-smooth pb-[calc(4.5rem+env(safe-area-inset-bottom,16px))] md:pb-6'
           )}
         >

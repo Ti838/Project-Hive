@@ -13,7 +13,7 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
     if (!isLoading) {
       if (!isAuthenticated) {
         router.replace('/login');
-      } else if (user?.role === 'admin' || user?.role === 'super_admin') {
+      } else if (user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'moderator') {
         router.replace('/admin');
       }
     }
@@ -30,7 +30,7 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
     );
   }
 
-  if (!isAuthenticated || user?.role === 'admin' || user?.role === 'super_admin') return null;
+  if (!isAuthenticated || user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'moderator') return null;
 
   return <AppShell>{children}</AppShell>;
 }

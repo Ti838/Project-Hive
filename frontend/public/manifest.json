@@ -1,14 +1,19 @@
 {
   "name": "ProjectHive — Student Collaboration Platform",
   "short_name": "ProjectHive",
-  "description": "Discover teammates, showcase university projects, and collaborate in real-time.",
-  "start_url": "/",
+  "description": "Build university projects together: teams, Kanban workspace, files, calling, and AI copilot.",
+  "start_url": "/dashboard",
+  "scope": "/",
   "id": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0b0d14",
-  "theme_color": "#6366f1",
-  "categories": ["education", "social", "productivity"],
+  "theme_color": "#0b0d14",
+  "categories": [
+    "education",
+    "social",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/logo.png",
@@ -27,6 +32,27 @@
       "sizes": "64x64 32x32 24x24 16x16",
       "type": "image/png"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Projects",
+      "url": "/projects",
+      "description": "Browse and open projects"
+    },
+    {
+      "name": "Workspace",
+      "url": "/projects/mine",
+      "description": "My projects and Kanban boards"
+    },
+    {
+      "name": "Messages",
+      "url": "/messages",
+      "description": "Open DMs and team chat"
+    },
+    {
+      "name": "HiveMind AI",
+      "url": "/generator",
+      "description": "Generate ideas and sprint plans"
+    }
   ]
 }
-

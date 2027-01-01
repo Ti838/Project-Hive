@@ -4,16 +4,16 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LayoutDashboard, Rss, MessageSquare, Users, User } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, MessageSquare, Users, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/store';
 
 const MOBILE_TABS = [
-  { href: '/dashboard', label: 'Home',    icon: LayoutDashboard },
-  { href: '/feed',      label: 'Feed',    icon: Rss },
-  { href: '/messages',  label: 'Chat',    icon: MessageSquare },
-  { href: '/teams',     label: 'Teams',   icon: Users },
-  { href: '/profile',   label: 'Profile', icon: User },
+  { href: '/dashboard', label: 'Home',     icon: LayoutDashboard },
+  { href: '/projects',  label: 'Projects', icon: FolderKanban },
+  { href: '/messages',  label: 'Chat',     icon: MessageSquare },
+  { href: '/teams',     label: 'Teams',    icon: Users },
+  { href: '/profile',   label: 'Profile',  icon: User },
 ];
 
 export function MobileNav() {
@@ -53,7 +53,7 @@ export function MobileNav() {
                   {active && (
                     <motion.div
                       layoutId="mobileTabPill"
-                      className="absolute inset-0 bg-primary/15 dark:bg-primary/20 rounded-full -z-10"
+                      className="absolute inset-0 bg-foreground rounded-full -z-10"
                       transition={{ type: 'spring', stiffness: 320, damping: 26 }}
                     />
                   )}
@@ -61,19 +61,19 @@ export function MobileNav() {
                     className={cn(
                       'w-5 h-5 transition-colors duration-150',
                       active
-                        ? 'text-primary stroke-[2.4px]'
+                        ? 'text-background stroke-[2.2px]'
                         : 'text-muted-foreground stroke-[1.8px] hover:text-foreground'
                     )}
                   />
                   {href === '/messages' && unreadNotifications > 0 && (
-                    <span className="absolute top-0 right-1 w-2.5 h-2.5 bg-primary rounded-full ring-2 ring-background glow-primary animate-pulse" />
+                    <span className="absolute top-0 right-1 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-background" />
                   )}
                 </div>
                 <span
                   className={cn(
                     'text-[10px] mt-0.5 tracking-tight transition-colors duration-150',
                     active
-                      ? 'text-primary font-bold'
+                      ? 'text-foreground font-semibold'
                       : 'text-muted-foreground font-medium'
                   )}
                 >
