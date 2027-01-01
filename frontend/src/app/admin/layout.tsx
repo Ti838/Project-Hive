@@ -162,7 +162,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     fetchHealth();
     const interval = setInterval(fetchHealth, 15000);
     return () => clearInterval(interval);
-  }, [isLoginPage, isAuthenticated, user]);
+  }, [isLoginPage, isAuthenticated, hasAdminClearance]);
 
   if (isLoginPage) {
     return (

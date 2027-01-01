@@ -41,19 +41,18 @@ export function BentoGrid() {
 
   return (
     <section id="features" className="w-full py-24 sm:py-28 px-4 sm:px-6 lg:px-12 bg-background relative overflow-hidden border-t border-border/40">
-      {/* Subtle backdrop accents */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-primary/5 rounded-full blur-[140px] pointer-events-none -z-10" />
-      <div className="absolute bottom-10 right-10 w-[400px] h-[400px] bg-accent/5 rounded-full blur-[120px] pointer-events-none -z-10" />
+      {/* Subtle architectural top divider */}
 
       <div className="max-w-7xl mx-auto">
         {/* Section Header */}
         <div className="flex flex-col items-center text-center mb-16 sm:mb-20">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-semibold uppercase tracking-wider mb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-background text-muted-foreground text-xs font-medium mb-5">
             <Zap className="w-3.5 h-3.5" />
             Engineered For High-Output Teams
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground max-w-2xl leading-tight">
-            Every tool required to take ideas from <span className="bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent">zero to shipped</span>.
+          <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.035em] text-foreground max-w-2xl leading-[1.08]">
+            Every tool required to go from{' '}
+            <span className="text-muted-foreground font-semibold">zero to shipped.</span>
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-xl">
             Forget juggling five disconnected tabs. {BRAND_CONFIG.name} unifies squad recruitment, WebRTC audio and video calling, persistent chat, and AI sprint scaffolding into one deterministic operating system.
@@ -95,7 +94,7 @@ export function BentoGrid() {
                     onClick={() => setSelectedSkill(skill)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       selectedSkill === skill
-                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        ? 'bg-foreground text-background'
                         : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
                   >

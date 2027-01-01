@@ -69,15 +69,13 @@ export function Testimonials() {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex flex-col items-center text-center mb-16 sm:mb-20">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-semibold uppercase tracking-wider mb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-background text-muted-foreground text-xs font-medium mb-5">
             <Layers className="w-3.5 h-3.5" />
             End-to-End Collaboration Architecture
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground max-w-3xl leading-tight">
-            How University Squads Build on{' '}
-            <span className="bg-gradient-to-r from-primary via-indigo-400 to-accent bg-clip-text text-transparent">
-              {BRAND_CONFIG.name}
-            </span>
+          <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.035em] text-foreground max-w-3xl leading-[1.08]">
+            How teams build on{' '}
+            <span className="text-muted-foreground font-semibold">{BRAND_CONFIG.name}.</span>
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-2xl">
             A deterministic four-stage platform lifecycle designed to take academic projects from initial team recruitment to verified capstone publication.

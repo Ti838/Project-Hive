@@ -36,7 +36,7 @@ function StatCard({
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="surface-glass rounded-2xl p-5 border border-border/80 shadow-md flex flex-col justify-between relative overflow-hidden group hover:border-primary/40 transition-all duration-200"
+      className="rounded-2xl p-5 bg-card border border-border flex flex-col justify-between relative overflow-hidden group hover:border-foreground/30 transition-colors"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
@@ -72,7 +72,7 @@ function QuickAction({
   return (
     <Link
       href={href}
-      className="group surface-glass rounded-2xl p-4 sm:p-5 border border-foreground/10 dark:border-foreground/5 shadow-lg hover:border-primary/40 tap-press transition-all duration-200 flex items-center gap-4"
+      className="group rounded-2xl p-4 sm:p-5 bg-card border border-border hover:border-foreground/30 tap-press transition-colors flex items-center gap-4"
     >
       <div className={cn('p-3 rounded-xl shrink-0 shadow-xs group-hover:scale-105 transition-transform', color)}>
         <Icon className="w-5 h-5" />
@@ -83,7 +83,7 @@ function QuickAction({
         </p>
         <p className="text-xs text-muted-foreground truncate mt-0.5">{desc}</p>
       </div>
-      <div className="w-8 h-8 rounded-full surface-glass flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-all shrink-0">
+      <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center group-hover:bg-foreground group-hover:text-background group-hover:border-foreground transition-colors shrink-0">
         <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
       </div>
     </Link>

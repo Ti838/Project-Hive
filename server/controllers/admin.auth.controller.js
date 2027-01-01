@@ -45,7 +45,7 @@ export async function adminLogin(req, res) {
     // Brute-force protection
     const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
     if (!checkAdminLoginRate(ip)) {
-      console.warn('[Admin] âš ï¸ Rate limited admin login from IP:', ip);
+      console.warn('[Admin] [WARN] Rate limited admin login from IP:', ip);
       return res.status(429).json({ error: 'Too many login attempts. Try again in 15 minutes.' });
     }
 
@@ -103,7 +103,7 @@ export async function adminLogin(req, res) {
         message: 'Admin login successful.',
         token,
         accessToken: token,
-        refreshToken: token,
+        refreshToken: null,
         user: adminUser,
         admin: adminUser,
       });
@@ -126,7 +126,7 @@ export async function adminLogin(req, res) {
     );
 
     if (!dbPasswordOk) {
-      console.warn('[Admin] âŒ Failed admin login attempt for:', email);
+      console.warn('[Admin] [DENIED] Failed admin login attempt for:', email);
       return res.status(401).json({ error: 'Invalid admin credentials.' });
     }
 

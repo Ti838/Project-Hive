@@ -66,7 +66,7 @@ async function refreshAccessToken(): Promise<string> {
   activeRefreshPromise = (async () => {
     try {
       const refresh = getRefreshToken();
-      if (!refresh) {
+      if (!refresh || refresh === getAccessToken()) {
         throw new Error('No refresh token');
       }
 

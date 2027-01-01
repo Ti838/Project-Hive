@@ -30,15 +30,13 @@ export function Showcase() {
     <section id="showcase" className="relative w-full py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       {/* ── Section Header ───────────────────────────────────────────── */}
       <div className="text-center max-w-3xl mx-auto mb-16">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary mb-4">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-background border border-border text-xs font-medium text-muted-foreground mb-5">
           <Sparkles className="w-3.5 h-3.5" />
           Interactive Product Showcase
         </div>
-        <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground leading-tight">
-          Everything You Need to <br className="hidden sm:inline" />
-          <span className="bg-gradient-to-r from-primary to-purple-500 bg-clip-text text-transparent">
-            Build and Ship Together
-          </span>
+        <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.035em] text-foreground leading-[1.08]">
+          Everything you need to{' '}
+          <span className="text-muted-foreground font-semibold">build and ship together.</span>
         </h2>
         <p className="mt-4 text-base sm:text-lg text-muted-foreground">
           Explore how {BRAND_CONFIG.name} unifies team recruitment, real-time communication, and AI-powered project incubation in one cohesive experience.
@@ -56,8 +54,8 @@ export function Showcase() {
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer ${
                 isActive
-                  ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20 scale-[1.02]'
-                  : 'bg-card/80 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60'
+                  ? 'bg-foreground text-background border border-foreground'
+                  : 'bg-background hover:bg-muted text-muted-foreground hover:text-foreground border border-border'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -68,7 +66,7 @@ export function Showcase() {
       </div>
 
       {/* ── Interactive Stage Showcase Canvas ─────────────────────────── */}
-      <div className="relative rounded-2xl border border-border/80 bg-card/60 backdrop-blur-xl shadow-2xl overflow-hidden p-6 sm:p-10 min-h-[500px]">
+      <div className="relative rounded-2xl border border-border bg-card overflow-hidden p-6 sm:p-10 min-h-[480px]">
         
         {/* Tab 1: Squad Discovery Showcase */}
         {activeTab === 'squads' && (

@@ -57,8 +57,9 @@ export default function AdminLoginPage() {
       const superRes = await api.admin.superAdminLogin(data.email, data.password);
       const adminUser = (superRes as any)?.user || (superRes as any)?.admin;
       const adminToken = (superRes as any)?.token || (superRes as any)?.accessToken;
+      const adminRefresh = (superRes as any)?.refreshToken || '';
       if (superRes.ok && adminToken && adminUser) {
-        login(adminUser, adminToken, adminToken);
+        login(adminUser, adminToken, adminRefresh);
         router.push('/admin');
         return;
       }
