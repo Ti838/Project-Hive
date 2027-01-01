@@ -1,9 +1,12 @@
-﻿'use client';
+'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, Sparkles, Plus, CheckCircle2, FileText, FolderOpen, BarChart3, Calendar, Flag, Activity } from 'lucide-react';
+import {
+  ArrowLeft, Loader2, Sparkles, Plus, CheckCircle2, FileText, FolderOpen,
+  BarChart3, Calendar, Flag, Activity, Upload, Download, Trash2, MessageSquare, X,
+} from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -14,6 +17,7 @@ const COLUMNS = ['todo', 'in_progress', 'review', 'done'] as const;
 
 export default function ProjectWorkspacePage() {
   const { id } = useParams<{ id: string }>();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('board');
   const [overview, setOverview] = useState<any>(null);
   const [tasks, setTasks] = useState<any[]>([]);
@@ -29,10 +33,21 @@ export default function ProjectWorkspacePage() {
   const [newMilestone, setNewMilestone] = useState('');
   const [newDocTitle, setNewDocTitle] = useState('');
   const [newDocBody, setNewDocBody] = useState('');
+  const [newEventTitle, setNewEventTitle] = useState('');
+  const [newEventStart, setNewEventStart] = useState('');
+  const [newEventKind, setNewEventKind] = useState<'event' | 'meeting'>('meeting');
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [planGuidance, setPlanGuidance] = useState('');
   const [planDraft, setPlanDraft] = useState<any>(null);
   const [planStatus, setPlanStatus] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
+
+  // Task detail modal state
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [taskDetail, setTaskDetail] = useState<{ task: any; comments: any[]; history: any[]; files: any[] } | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!id) return;
@@ -60,17 +75,68 @@ export default function ProjectWorkspacePage() {
     if (tab === 'analytics') api.workspace.getAnalytics(id).then((r) => r.ok && setAnalytics(r));
   }, [id, tab]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedTaskId) {
+        setSelectedTaskId(null);
+        setTaskDetail(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedTaskId]);
+
+  const openTaskDetail = async (taskId: string) => {
+    setSelectedTaskId(taskId);
+    setLoadingDetail(true);
+    setTaskDetail(null);
+    setCommentText('');
+    const res = await api.workspace.getTaskDetail(id, taskId);
+    setLoadingDetail(false);
+    if (res.ok) setTaskDetail({ task: res.task, comments: res.comments || [], history: res.history || [], files: res.files || [] });
+    else setError(res.error || 'Could not load task details.');
+  };
+
   const addTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTask.trim()) return;
     const res = await api.workspace.createTask(id, { title: newTask.trim(), status: 'todo', priority: 'medium' });
     if (res.ok) { setNewTask(''); loadAll(); }
+    else setError(res.error || 'Could not create task.');
   };
 
   const moveTask = async (task: any, nextStatus: string) => {
     const res = await api.workspace.updateTask(id, task.id, { status: nextStatus, version: task.version });
     if (res.ok) loadAll();
-    else setError(res.error || 'Task was modified by someone else. Reloaded.');
+    else { setError(res.error || 'Task was modified by someone else. Reloaded.'); loadAll(); }
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    const res = await api.workspace.deleteTask(id, taskId);
+    if (res.ok) {
+      setSelectedTaskId(null);
+      setTaskDetail(null);
+      loadAll();
+    } else setError(res.error || 'Could not delete task.');
+  };
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTaskId || !commentText.trim()) return;
+    setPostingComment(true);
+    const res = await api.workspace.addComment(id, selectedTaskId, commentText.trim());
+    setPostingComment(false);
+    if (res.ok) {
+      setCommentText('');
+      openTaskDetail(selectedTaskId);
+    } else setError(res.error || 'Could not post comment.');
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!selectedTaskId) return;
+    const res = await api.workspace.deleteComment(id, selectedTaskId, commentId);
+    if (res.ok) openTaskDetail(selectedTaskId);
+    else setError(res.error || 'Could not delete comment.');
   };
 
   const addMilestone = async (e: React.FormEvent) => {
@@ -78,6 +144,67 @@ export default function ProjectWorkspacePage() {
     if (!newMilestone.trim()) return;
     const res = await api.workspace.createMilestone(id, { title: newMilestone.trim() });
     if (res.ok) { setNewMilestone(''); loadAll(); }
+    else setError(res.error || 'Could not create milestone.');
+  };
+
+  const addEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEventTitle.trim() || !newEventStart) return;
+    setError(null);
+    const iso = new Date(newEventStart).toISOString();
+    const res = await api.workspace.createEvent(id, { title: newEventTitle.trim(), kind: newEventKind, startsAt: iso });
+    if (res.ok) {
+      setNewEventTitle('');
+      setNewEventStart('');
+      const r = await api.workspace.getCalendar(id);
+      if (r.ok) setCalendar(r);
+    } else setError(res.error || 'Could not schedule event.');
+  };
+
+  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Files can be up to 10 MB.');
+      e.target.value = '';
+      return;
+    }
+    setUploadingFile(true);
+    setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const mimeType = file.type || (file.name.endsWith('.md') ? 'text/markdown' : 'text/plain');
+      const res = await api.workspace.uploadFile(id, { fileName: file.name, mimeType, dataBase64: base64 });
+      if (res.ok) {
+        const r = await api.workspace.listFiles(id);
+        if (r.ok) setFiles(r.files || []);
+      } else {
+        setError(res.error || 'Could not upload file.');
+      }
+    } catch {
+      setError('Failed to upload file.');
+    } finally {
+      setUploadingFile(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDownloadFile = async (fileId: string) => {
+    const res = await api.workspace.getFileLink(id, fileId);
+    if (res.ok && res.url) window.open(res.url, '_blank', 'noopener,noreferrer');
+    else setError(res.error || 'Could not generate download link.');
+  };
+
+  const handleDeleteFile = async (fileId: string) => {
+    const res = await api.workspace.deleteFile(id, fileId);
+    if (res.ok) setFiles((prev) => prev.filter((f) => f.id !== fileId));
+    else setError(res.error || 'Could not delete file.');
   };
 
   const addDoc = async (e: React.FormEvent) => {
@@ -88,7 +215,7 @@ export default function ProjectWorkspacePage() {
       setNewDocTitle(''); setNewDocBody('');
       const r = await api.workspace.listDocs(id);
       if (r.ok) setDocs(r.docs || []);
-    }
+    } else setError(res.error || 'Could not save document.');
   };
 
   const generateDraft = async () => {
@@ -136,7 +263,12 @@ export default function ProjectWorkspacePage() {
         ))}
       </div>
 
-      {error && <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{error}</div>}
+      {error && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="hover:opacity-75"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
 
       {tab === 'overview' && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -174,14 +306,30 @@ export default function ProjectWorkspacePage() {
                     key={t.id}
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}
-                    className="rounded-xl border border-border bg-card p-3 space-y-2 cursor-grab active:cursor-grabbing"
+                    className="rounded-xl border border-border bg-card p-3 space-y-2 cursor-grab active:cursor-grabbing hover:border-primary/40 transition-colors"
                   >
-                    <p className="text-sm font-medium text-foreground">{t.title}</p>
-                    <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => openTaskDetail(t.id)}
+                      className="text-left text-sm font-medium text-foreground hover:text-primary w-full cursor-pointer"
+                    >
+                      {t.title}
+                    </button>
+                    <div className="flex items-center justify-between gap-2">
                       <Badge size="sm">{t.priority || 'medium'}</Badge>
-                      <select aria-label="Move task" value={t.status} onChange={(e) => moveTask(t, e.target.value)} className="text-[11px] rounded-lg border border-input bg-background px-1.5 py-0.5 text-foreground">
-                        {COLUMNS.map((c) => <option key={c} value={c}>{c.replace('_', ' ')}</option>)}
-                      </select>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openTaskDetail(t.id)}
+                          aria-label="Open task comments"
+                          className="text-muted-foreground hover:text-primary cursor-pointer"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </button>
+                        <select aria-label="Move task" value={t.status} onChange={(e) => moveTask(t, e.target.value)} className="text-[11px] rounded-lg border border-input bg-background px-1.5 py-0.5 text-foreground">
+                          {COLUMNS.map((c) => <option key={c} value={c}>{c.replace('_', ' ')}</option>)}
+                        </select>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -207,26 +355,86 @@ export default function ProjectWorkspacePage() {
       )}
 
       {tab === 'calendar' && (
-        <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-sm">
-          <div className="flex items-center gap-2 font-bold text-foreground"><Calendar className="w-4 h-4 text-primary" /> Upcoming Items</div>
-          {(calendar?.milestones || []).length === 0 && (calendar?.events || []).length === 0 ? (
-            <p className="text-muted-foreground">No scheduled events or milestone dates yet.</p>
-          ) : (
-            <ul className="space-y-1.5 text-foreground">
-              {(calendar?.milestones || []).map((m: any) => <li key={m.id}>Milestone: {m.title} ({m.due_date || 'unscheduled'})</li>)}
-              {(calendar?.events || []).map((ev: any) => <li key={ev.id}>Event: {ev.title} ({ev.starts_at || ev.start_time})</li>)}
-            </ul>
-          )}
+        <div className="space-y-4 max-w-3xl">
+          <form onSubmit={addEvent} className="rounded-2xl border border-border bg-card p-4 flex flex-wrap gap-2 items-end">
+            <div className="flex-1 min-w-[180px]">
+              <label className="text-xs text-muted-foreground block mb-1">Event title</label>
+              <Input value={newEventTitle} onChange={(e) => setNewEventTitle(e.target.value)} placeholder="Sprint review meeting..." />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground block mb-1">Date &amp; time</label>
+              <input
+                type="datetime-local"
+                value={newEventStart}
+                onChange={(e) => setNewEventStart(e.target.value)}
+                required
+                className="h-10 rounded-xl border border-input bg-background px-3 text-xs text-foreground"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground block mb-1">Type</label>
+              <select
+                value={newEventKind}
+                onChange={(e) => setNewEventKind(e.target.value as 'event' | 'meeting')}
+                className="h-10 rounded-xl border border-input bg-background px-3 text-xs text-foreground"
+              >
+                <option value="meeting">Meeting</option>
+                <option value="event">Event</option>
+              </select>
+            </div>
+            <Button type="submit" size="sm" leftIcon={<Plus className="w-4 h-4" />}>Schedule</Button>
+          </form>
+
+          <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-sm">
+            <div className="flex items-center gap-2 font-bold text-foreground"><Calendar className="w-4 h-4 text-primary" /> Upcoming Items</div>
+            {(calendar?.milestones || []).length === 0 && (calendar?.events || []).length === 0 ? (
+              <p className="text-muted-foreground">No scheduled events or milestone dates yet.</p>
+            ) : (
+              <ul className="space-y-1.5 text-foreground">
+                {(calendar?.milestones || []).map((m: any) => <li key={m.id}>Milestone: {m.title} ({m.due_date || 'unscheduled'})</li>)}
+                {(calendar?.events || []).map((ev: any) => (
+                  <li key={ev.id}>
+                    {ev.kind === 'meeting' ? 'Meeting' : 'Event'}: {ev.title} ({new Date(ev.starts_at || ev.start_time).toLocaleString()})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 
       {tab === 'files' && (
-        <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-sm">
-          <div className="flex items-center gap-2 font-bold text-foreground"><FolderOpen className="w-4 h-4 text-primary" /> Project Files ({files.length})</div>
+        <div className="rounded-2xl border border-border bg-card p-5 space-y-4 text-sm max-w-3xl">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-bold text-foreground"><FolderOpen className="w-4 h-4 text-primary" /> Project Files ({files.length})</div>
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,.pdf,.zip,.txt,.md"
+                onChange={handleUploadFile}
+                className="hidden"
+              />
+              <Button size="sm" isLoading={uploadingFile} leftIcon={<Upload className="w-4 h-4" />} onClick={() => fileInputRef.current?.click()}>
+                Upload File
+              </Button>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">Allowed: PNG, JPEG, WebP, PDF, ZIP, TXT, Markdown (max 10 MB).</p>
           {files.length === 0 ? <p className="text-muted-foreground">No files uploaded yet.</p> : files.map((f) => (
-            <div key={f.id} className="flex items-center justify-between border-b border-border py-2 last:border-0">
-              <span className="text-foreground">{f.file_name || f.name}</span>
-              <span className="text-xs text-muted-foreground">{f.mime_type}</span>
+            <div key={f.id} className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-0">
+              <div className="min-w-0">
+                <p className="text-foreground font-medium truncate">{f.file_name || f.name}</p>
+                <p className="text-xs text-muted-foreground">{f.mime_type} {f.size_bytes ? `• ${(f.size_bytes / 1024).toFixed(1)} KB` : ''}</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button size="sm" variant="ghost" onClick={() => handleDownloadFile(f.id)} aria-label="Download file">
+                  <Download className="w-4 h-4" />
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => handleDeleteFile(f.id)} aria-label="Delete file" className="text-destructive hover:text-destructive">
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -297,6 +505,88 @@ export default function ProjectWorkspacePage() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {selectedTaskId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Task details"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => { setSelectedTaskId(null); setTaskDetail(null); }}
+        >
+          <div
+            className="w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-2xl border border-border bg-card p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {loadingDetail ? (
+              <div className="py-10 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="w-4 h-4 animate-spin" /> Loading task...
+              </div>
+            ) : taskDetail ? (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold text-foreground">{taskDetail.task.title}</h2>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge size="sm">{String(taskDetail.task.status || '').replace('_', ' ')}</Badge>
+                      <Badge size="sm">{taskDetail.task.priority || 'medium'}</Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => handleDeleteTask(taskDetail.task.id)} aria-label="Delete task" className="text-destructive hover:text-destructive">
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setSelectedTaskId(null); setTaskDetail(null); }} aria-label="Close modal">
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {taskDetail.task.description && (
+                  <p className="text-sm text-muted-foreground whitespace-pre-wrap">{taskDetail.task.description}</p>
+                )}
+
+                <div className="border-t border-border pt-4 space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Comments ({taskDetail.comments.length})
+                  </h3>
+                  {taskDetail.comments.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No comments yet.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {taskDetail.comments.map((c: any) => (
+                        <div key={c.id} className="rounded-xl border border-border bg-muted/30 p-3 text-xs space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-foreground">
+                              {c.author ? `${c.author.first_name || ''} ${c.author.last_name || ''}`.trim() || 'Member' : 'Member'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteComment(c.id)}
+                              aria-label="Delete comment"
+                              className="text-muted-foreground hover:text-destructive cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <p className="text-foreground/90 whitespace-pre-wrap">{c.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleAddComment} className="flex gap-2 pt-1">
+                    <Input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Write a comment..." />
+                    <Button type="submit" size="sm" isLoading={postingComment}>Post</Button>
+                  </form>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-destructive">Could not load task details.</p>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { HiveAIIcon } from '@/components/ai/HiveAIIcon';
 import { cn } from '@/lib/utils';
 import { NotificationSoundSettings } from '@/components/settings/NotificationSoundSettings';
+import { NotificationPreferencesCard } from '@/components/settings/NotificationPreferencesCard';
 import { UserSecurityCenter } from '@/components/settings/UserSecurityCenter';
 import { BRAND_CONFIG } from '@/lib/brandConfig';
 import { SettingsProfileTab } from '@/features/settings/components/SettingsProfileTab';
@@ -381,18 +382,21 @@ export default function SettingsPage() {
       )}
 
       {activeTab === 'notifications' && (
-        <NotificationSoundSettings
-          soundEnabled={soundEnabled}
-          setSoundEnabled={setSoundEnabled}
-          soundPack={soundPack}
-          setSoundPack={setSoundPack}
-          soundVolume={soundVolume}
-          setSoundVolume={setSoundVolume}
-          emailNotifications={emailNotifications}
-          directMessageAlerts={directMessageAlerts}
-          mentionPings={mentionPings}
-          handleUpdateSetting={handleUpdateSetting}
-        />
+        <div className="space-y-6">
+          <NotificationPreferencesCard />
+          <NotificationSoundSettings
+            soundEnabled={soundEnabled}
+            setSoundEnabled={setSoundEnabled}
+            soundPack={soundPack}
+            setSoundPack={setSoundPack}
+            soundVolume={soundVolume}
+            setSoundVolume={setSoundVolume}
+            emailNotifications={emailNotifications}
+            directMessageAlerts={directMessageAlerts}
+            mentionPings={mentionPings}
+            handleUpdateSetting={handleUpdateSetting}
+          />
+        </div>
       )}
 
       {activeTab === 'appearance' && (

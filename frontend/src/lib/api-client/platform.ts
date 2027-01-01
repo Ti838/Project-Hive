@@ -47,12 +47,15 @@ export const workspaceApi = {
   getActivity: (projectId: string) => request<{ activity: any[] }>(`/projects/${projectId}/workspace/activity`),
   getAnalytics: (projectId: string) => request<any>(`/projects/${projectId}/workspace/analytics`),
   listTasks: (projectId: string, params = '') => request<{ tasks: any[] }>(`/projects/${projectId}/workspace/tasks${params ? `?${params}` : ''}`),
+  getTaskDetail: (projectId: string, taskId: string) => request<{ task: any; comments: any[]; history: any[]; files: any[] }>(`/projects/${projectId}/workspace/tasks/${taskId}`),
   createTask: (projectId: string, body: any) => request<{ task: any }>(`/projects/${projectId}/workspace/tasks`, { method: 'POST', body: JSON.stringify(body) }),
   updateTask: (projectId: string, taskId: string, body: any) => request<{ task: any }>(`/projects/${projectId}/workspace/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteTask: (projectId: string, taskId: string) => request<{ message: string }>(`/projects/${projectId}/workspace/tasks/${taskId}`, { method: 'DELETE' }),
   restoreTask: (projectId: string, taskId: string) => request<{ task: any }>(`/projects/${projectId}/workspace/tasks/${taskId}/restore`, { method: 'POST' }),
   addComment: (projectId: string, taskId: string, content: string) =>
     request<{ comment: any }>(`/projects/${projectId}/workspace/tasks/${taskId}/comments`, { method: 'POST', body: JSON.stringify({ content }) }),
+  deleteComment: (projectId: string, taskId: string, commentId: string) =>
+    request<{ message: string }>(`/projects/${projectId}/workspace/tasks/${taskId}/comments/${commentId}`, { method: 'DELETE' }),
   listMilestones: (projectId: string) => request<{ milestones: any[] }>(`/projects/${projectId}/workspace/milestones`),
   createMilestone: (projectId: string, body: any) => request<{ milestone: any }>(`/projects/${projectId}/workspace/milestones`, { method: 'POST', body: JSON.stringify(body) }),
   applyPlan: (projectId: string, milestones: any[]) => request<{ message: string; milestones: any[] }>(`/projects/${projectId}/workspace/plan`, { method: 'POST', body: JSON.stringify({ milestones }) }),
