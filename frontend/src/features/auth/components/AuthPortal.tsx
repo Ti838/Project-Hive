@@ -475,10 +475,10 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                         </p>
                       </div>
 
-                      {(providers.google || providers.github) && (
+                      {(
                         <>
                           <div className="flex flex-col sm:flex-row gap-2 mb-2.5">
-                            {providers.google && (
+                            {(
                               <button
                                 type="button"
                                 onClick={() => handleOAuth('google')}

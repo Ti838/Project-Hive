@@ -15,7 +15,10 @@ async function enabledProviders() {
   const value = { google: false, github: false };
   try {
     const res = await fetch(`${process.env.SUPABASE_URL}/auth/v1/settings`, {
-      headers: { apikey: process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY },
+      headers: {
+        apikey: process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return providerCache.value || value;
