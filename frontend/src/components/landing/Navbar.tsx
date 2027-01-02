@@ -196,7 +196,8 @@ export function Navbar() {
           </motion.div>
 
           {/* MOBILE MENU TOGGLE */}
-          <div className="md:hidden flex items-center gap-3 z-[60]">
+          <div className="md:hidden flex items-center gap-2 z-[60]">
+            {mounted && <InstallAppButton />}
             {mounted && (
               <button
                 onClick={cycleTheme}

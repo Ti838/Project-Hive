@@ -39,7 +39,7 @@ export function Hero() {
   }, []);
 
   return (
-    <section className="relative w-full flex flex-col items-center justify-start overflow-hidden pt-28 sm:pt-36 pb-20 px-4 sm:px-6 lg:px-8 border-b border-border/60">
+    <section className="relative w-full flex flex-col items-center justify-start overflow-hidden pt-24 sm:pt-36 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8 border-b border-border/60">
       {/* Subtle architectural grid (Vercel-inspired, no rainbow blobs) */}
       <div
         className="absolute inset-0 pointer-events-none opacity-[0.35] dark:opacity-[0.18]"
@@ -60,7 +60,7 @@ export function Hero() {
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           <span className="text-foreground font-semibold">{brand.name}</span>
           <span className="text-border">|</span>
-          <span>Student Collaboration Infrastructure</span>
+          <span className="hidden sm:inline">Student Collaboration Infrastructure</span><span className="sm:hidden">Student Platform</span>
           <ArrowRight className="w-3 h-3" />
         </Link>
 
