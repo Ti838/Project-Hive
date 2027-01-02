@@ -330,3 +330,9 @@ html, body {
   animation: scroll-down 2s infinite ease-in-out;
 }
 
+
+
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}

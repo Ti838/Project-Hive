@@ -321,7 +321,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
   };
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden w-full bg-background text-foreground flex flex-col justify-between selection:bg-primary/20">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden overflow-x-clip w-full max-w-full bg-background text-foreground flex flex-col justify-between selection:bg-primary/20">
       <header className="w-full px-4 sm:px-8 py-2 border-b border-border bg-card/80 backdrop-blur-md flex items-center justify-between shrink-0">
         <Link
           href="/"
@@ -345,7 +345,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
             onResend={() => handleResend(registeredEmail)}
           />
         ) : (
-          <div className="w-full grid lg:grid-cols-12 gap-5 lg:gap-7 items-stretch bg-card border border-border rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-2xl lg:h-full lg:max-h-[540px] overflow-hidden">
+          <div className="w-full min-w-0 grid lg:grid-cols-12 gap-5 lg:gap-7 items-stretch bg-card border border-border rounded-3xl p-4 sm:p-5 shadow-sm lg:h-full lg:max-h-[540px] overflow-hidden">
             {/* Left Brand Panel (Desktop) — slides smoothly in place without height jump or clipping */}
             <div className="hidden lg:block lg:col-span-5 h-full overflow-hidden">
               <AnimatePresence mode="wait" custom={direction} initial={false}>
@@ -483,7 +483,7 @@ export function AuthPortal({ initialMode = 'signin' }: AuthPortalProps) {
                                 type="button"
                                 onClick={() => handleOAuth('google')}
                                 disabled={isGoogleLoading}
-                                className="flex-1 h-9 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60"
+                                className="w-full sm:flex-1 h-10 rounded-xl bg-muted/60 hover:bg-muted text-foreground border border-border font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60"
                               >
                                 <GoogleIcon />
                                 <span>Google</span>

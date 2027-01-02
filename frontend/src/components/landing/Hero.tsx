@@ -64,7 +64,7 @@ export function Hero() {
           <ArrowRight className="w-3 h-3" />
         </Link>
 
-        <h1 className="text-4xl sm:text-6xl lg:text-[68px] font-bold tracking-[-0.04em] text-foreground leading-[1.04] text-balance">
+        <h1 className="text-[32px] sm:text-6xl lg:text-[68px] font-bold tracking-[-0.04em] text-foreground leading-[1.06] text-balance">
           Build university projects.{' '}
           <span className="text-muted-foreground font-semibold">Ship together.</span>
         </h1>
