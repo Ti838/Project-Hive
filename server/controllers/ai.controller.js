@@ -198,3 +198,26 @@ export const translateVoiceMessage = h(async (req, res) => {
     res.status(error.status || 502).json({ error: error.status ? error.message : 'Voice translation failed. Please try again.' });
   }
 });
+
+
+const LANG_NAMES = {
+  bn: 'Bengali (Bangla)', en: 'English', ar: 'Arabic', ur: 'Urdu', hi: 'Hindi',
+  es: 'Spanish', fr: 'French', de: 'German', zh: 'Chinese (Simplified)', yue: 'Cantonese',
+  ja: 'Japanese', ko: 'Korean', pt: 'Portuguese', ru: 'Russian', tr: 'Turkish',
+  vi: 'Vietnamese', id: 'Indonesian', ms: 'Malay', th: 'Thai', it: 'Italian', sw: 'Swahili',
+};
+
+export const translateText = h(async (req, res) => {
+  const { text, targetLanguage = 'en', sourceLanguage = 'auto' } = req.body || {};
+  const input = readPrompt(text).slice(0, 8000);
+  const target = String(targetLanguage || 'en').trim().toLowerCase();
+  const source = String(sourceLanguage || 'auto').trim().toLowerCase();
+  const targetLabel = LANG_NAMES[target] || target;
+  const sourceLabel = source === 'auto' ? 'the detected language (including Banglish/romanized Bangla if present)' : (LANG_NAMES[source] || source);
+  const prompt = `Translate the following text from ${sourceLabel} into natural, accurate ${targetLabel}. Return ONLY the translated text — no quotes, no preamble, no explanations.
+
+Text:
+${input}`;
+  const result = await runAI({ userId: req.user.id, feature: 'translate_text', prompt });
+  res.json({ ok: true, translatedText: result.text.trim(), sourceLanguage: source, targetLanguage: target, provider: result.provider, model: result.model });
+});

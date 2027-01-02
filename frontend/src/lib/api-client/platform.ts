@@ -103,6 +103,8 @@ export const platformApi = {
   aiConversations: () => request<{ conversations: any[]; pagination: any }>('/ai/conversations'),
   aiConversation: (id: string) => request<{ conversation: any; messages: any[] }>(`/ai/conversations/${id}`),
   deleteAiConversation: (id: string) => request<{ message: string }>(`/ai/conversations/${id}`, { method: 'DELETE' }),
+  aiTranslate: (body: { text: string; targetLanguage: string; sourceLanguage?: string }) =>
+    request<{ translatedText: string; sourceLanguage: string; targetLanguage: string; provider: string; model: string }>('/ai/translate', { method: 'POST', body: JSON.stringify(body) }),
   aiDraftPlan: (projectId: string, guidance?: string) =>
     request<{ draft: true; milestones: any[]; summary: string; risks: string[] }>(`/ai/projects/${projectId}/plan`, { method: 'POST', body: JSON.stringify({ guidance }) }),
   adminAnnouncements: () => request<{ announcements: any[] }>('/admin/announcements'),

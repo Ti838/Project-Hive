@@ -15,6 +15,7 @@ router.post('/chat', aiController.chatWithAI);
 router.post('/generate-ideas', aiController.generateProjectIdeas);
 router.post('/discover', aiController.discoverProjects);
 router.post('/translate-voice', aiController.translateVoiceMessage);
+router.post('/translate', aiController.translateText);
 
 // Drafts and reports only: applying a plan is a separate, explicit request to the workspace API
 router.post('/projects/:projectId/plan', loadProject('lead'), aiController.draftPlan);
