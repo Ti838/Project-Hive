@@ -71,7 +71,7 @@ export function sendNotificationEmail({ to, firstName, title, message, url }) {
       badge: 'NOTIFICATION',
       title: escapeHtml(title),
       content: `<p style="margin:0 0 24px;font-size:15px;color:#CBD5E1;line-height:1.7;">${escapeHtml(message)}</p>
-        <p style="text-align:center;margin:0 0 20px;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 30px;background:#F59E0B;color:#1C1917;font-weight:700;text-decoration:none;border-radius:12px;">Open ProjectHive</a></p>
+        <p style="text-align:center;margin:0 0 20px;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 30px;background:#FFFFFF;color:#0F172A;font-weight:600;text-decoration:none;border-radius:999px;">Open ProjectHive</a></p>
         <p style="margin:0;font-size:12px;color:#94A3B8;text-align:center;">You can turn these emails off in Settings, under Notifications.</p>`,
     }),
   });
@@ -87,14 +87,27 @@ export async function sendUniversityVerificationEmail(to, firstName, university,
       badge: 'UNIVERSITY VERIFICATION',
       title: 'Confirm your university',
       content: `<p style="margin:0 0 24px;font-size:15px;color:#CBD5E1;line-height:1.7;">Hello ${escapeHtml(firstName)}, confirm that you study or work at ${escapeHtml(university)}. The link works for 24 hours.</p>
-        <p style="text-align:center;margin:0 0 20px;"><a href="${url}" style="display:inline-block;padding:14px 30px;background:#F59E0B;color:#1C1917;font-weight:700;text-decoration:none;border-radius:12px;">Confirm affiliation</a></p>
+        <p style="text-align:center;margin:0 0 20px;"><a href="${url}" style="display:inline-block;padding:14px 30px;background:#FFFFFF;color:#0F172A;font-weight:600;text-decoration:none;border-radius:999px;">Confirm affiliation</a></p>
         <p style="margin:0;font-size:12px;color:#94A3B8;text-align:center;">If you did not ask for this, ignore this email.</p>`,
     }),
   });
 }
 
 // ─── Unified Send Helper ─────────────────────────────────────────────────────
-export async function sendEmail({ to, toName = '', subject, html }) {
+function htmlToText(html) {
+  return String(html || '')
+    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|tr|li)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export async function sendEmail({ to, toName = '', subject, html, text }) {
+  const plainText = text || htmlToText(html);
   // Strategy 1: Gmail SMTP (preferred if configured)
   if (gmailTransporter) {
     try {
@@ -102,6 +115,7 @@ export async function sendEmail({ to, toName = '', subject, html }) {
         from: `"${FROM_NAME}" <${process.env.GMAIL_USER}>`,
         to,
         subject,
+        text: plainText,
         html,
       });
       console.log('[Email] ✉️  Gmail sent to:', to, '| messageId:', info.messageId);
@@ -119,6 +133,7 @@ export async function sendEmail({ to, toName = '', subject, html }) {
         from: `"${FROM_NAME}" <${fromAddr}>`,
         to,
         subject,
+        text: plainText,
         html,
       });
       console.log('[Email] ✉️  Brevo SMTP sent to:', to, '| messageId:', info.messageId);
@@ -141,6 +156,7 @@ export async function sendEmail({ to, toName = '', subject, html }) {
           from: `${FROM_NAME} <${process.env.EMAIL_FROM || 'onboarding@resend.dev'}>`,
           to: [to],
           subject,
+          text: plainText,
           html,
         }),
       });
@@ -169,6 +185,7 @@ export async function sendEmail({ to, toName = '', subject, html }) {
           to: [{ email: to, name: toName || to }],
           replyTo: { email: FROM_EMAIL, name: FROM_NAME },
           subject,
+          textContent: plainText,
           htmlContent: html,
         }),
         signal: AbortSignal.timeout(8000),
@@ -208,7 +225,7 @@ function emailWrapper({ badge = 'PROJECTHIVE', title, subtitle, content }) {
 
           <!-- Top Gradient Accent Bar -->
           <tr>
-            <td style="height:6px;background:linear-gradient(90deg, #F59E0B 0%, #6366F1 50%, #EC4899 100%);"></td>
+            <td style="height:4px;background:#0F172A;"></td>
           </tr>
 
           <!-- Header Section -->
@@ -255,7 +272,7 @@ function emailWrapper({ badge = 'PROJECTHIVE', title, subtitle, content }) {
           <tr>
             <td style="background-color:#0E1526;padding:24px 40px;text-align:center;border-top:1px solid #1E293B;">
               <p style="margin:0 0 8px;font-size:12px;font-weight:600;color:#64748B;">
-                © 2026 ProjectHive — Student Developer Collaboration Platform
+                © ${new Date().getFullYear()} ProjectHive — Student Collaboration Platform
               </p>
               <p style="margin:0;font-size:11px;color:#475569;line-height:1.5;">
                 Dhaka, Bangladesh • Built for high-velocity developer squads

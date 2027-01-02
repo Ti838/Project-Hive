@@ -13,6 +13,39 @@ interface HiveAIMessageProps {
   className?: string;
 }
 
+
+function renderInline(text: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  // Matches **bold**, *italic*, `code`, or [label](https://url)
+  const re = /\*\*([^*]+)\*\*|\*([^*\r\n]+)\*|`([^`\r\n]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) nodes.push(text.slice(last, m.index));
+    if (m[1] !== undefined) {
+      nodes.push(<strong key={key++} className="font-semibold text-foreground">{m[1]}</strong>);
+    } else if (m[2] !== undefined) {
+      nodes.push(<em key={key++} className="italic">{m[2]}</em>);
+    } else if (m[3] !== undefined) {
+      nodes.push(
+        <code key={key++} className="px-1.5 py-0.5 rounded-md bg-muted border border-border/60 font-mono text-[12px] text-foreground">
+          {m[3]}
+        </code>
+      );
+    } else if (m[4] !== undefined && m[5] !== undefined) {
+      nodes.push(
+        <a key={key++} href={m[5]} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 hover:opacity-80">
+          {m[4]}
+        </a>
+      );
+    }
+    last = re.lastIndex;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
 export function HiveAIMessage({ message, className }: HiveAIMessageProps) {
   const isAssistant = message.role === 'assistant';
   const [copiedCodeIndex, setCopiedCodeIndex] = useState<number | null>(null);
@@ -164,25 +197,51 @@ export function HiveAIMessage({ message, className }: HiveAIMessageProps) {
             }
 
             return (
-              <div key={idx} className="whitespace-pre-wrap break-words space-y-1">
+              <div key={idx} className="break-words space-y-1 leading-relaxed">
                 {part.content
                   .split('\n')
-                  .map((line, lIdx) => {
-                    if (line.startsWith('### ')) {
-                      return <h4 key={lIdx} className="font-bold text-sm text-foreground mt-3 mb-1">{line.replace('### ', '')}</h4>;
+                  .map((rawLine, lIdx) => {
+                    const line = rawLine.trimEnd();
+                    const trimmed = line.trim();
+                    if (!trimmed) return <div key={lIdx} className="h-1.5" />;
+                    if (/^---+$/.test(trimmed)) return <hr key={lIdx} className="my-3 border-border" />;
+                    if (trimmed.startsWith('#### ')) {
+                      return <h5 key={lIdx} className="font-semibold text-xs uppercase tracking-wider text-muted-foreground mt-3 mb-1">{renderInline(trimmed.slice(5))}</h5>;
                     }
-                    if (line.startsWith('## ')) {
-                      return <h3 key={lIdx} className="font-bold text-base text-foreground mt-3.5 mb-1.5">{line.replace('## ', '')}</h3>;
+                    if (trimmed.startsWith('### ')) {
+                      return <h4 key={lIdx} className="font-semibold text-sm text-foreground mt-3 mb-1">{renderInline(trimmed.slice(4))}</h4>;
                     }
-                    if (line.startsWith('- ') || line.startsWith('* ')) {
+                    if (trimmed.startsWith('## ')) {
+                      return <h3 key={lIdx} className="font-bold text-base text-foreground mt-4 mb-1.5">{renderInline(trimmed.slice(3))}</h3>;
+                    }
+                    if (trimmed.startsWith('# ')) {
+                      return <h2 key={lIdx} className="font-bold text-lg text-foreground mt-4 mb-2">{renderInline(trimmed.slice(2))}</h2>;
+                    }
+                    if (trimmed.startsWith('> ')) {
                       return (
-                        <div key={lIdx} className="flex items-start gap-2 ml-2 my-0.5">
-                          <span className="text-primary font-bold text-xs shrink-0 mt-0.5">•</span>
-                          <span>{line.replace(/^[-*]\s+/, '')}</span>
+                        <blockquote key={lIdx} className="border-l-2 border-border pl-3 my-1.5 text-muted-foreground italic">
+                          {renderInline(trimmed.slice(2))}
+                        </blockquote>
+                      );
+                    }
+                    const numMatch = /^(\d+)\.\s+(.*)$/.exec(trimmed);
+                    if (numMatch) {
+                      return (
+                        <div key={lIdx} className="flex items-start gap-2 ml-1 my-0.5">
+                          <span className="text-muted-foreground font-mono text-xs shrink-0 mt-0.5 min-w-[1.25rem]">{numMatch[1]}.</span>
+                          <span>{renderInline(numMatch[2])}</span>
                         </div>
                       );
                     }
-                    return <p key={lIdx} className={line.trim() ? 'my-1' : 'h-1.5'}>{line}</p>;
+                    if (/^[-*]\s+/.test(trimmed)) {
+                      return (
+                        <div key={lIdx} className="flex items-start gap-2 ml-1 my-0.5">
+                          <span className="text-foreground/60 font-bold text-xs shrink-0 mt-0.5">•</span>
+                          <span>{renderInline(trimmed.replace(/^[-*]\s+/, ''))}</span>
+                        </div>
+                      );
+                    }
+                    return <p key={lIdx} className="my-1">{renderInline(line)}</p>;
                   })}
               </div>
             );
