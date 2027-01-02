@@ -21,9 +21,32 @@ export const viewport: Viewport = {
   ],
 };
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://projecthive-bd.vercel.app').replace(/\/+$/, '');
+
 export const metadata: Metadata = {
-  title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline} by ${BRAND_CONFIG.organization.name}`,
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline}`,
+    template: `%s | ${BRAND_CONFIG.name}`,
+  },
   description: `${BRAND_CONFIG.description} A flagship product of ${BRAND_CONFIG.organization.name}.`,
+  keywords: ['ProjectHive', 'ProjectHive BD', 'university collaboration', 'student projects', 'capstone teams', 'Bangladesh universities', 'BITA'],
+  alternates: { canonical: '/' },
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: 'website',
+    url: SITE_URL,
+    siteName: BRAND_CONFIG.name,
+    title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline}`,
+    description: BRAND_CONFIG.description,
+    images: [{ url: '/logo.png', width: 512, height: 512, alt: BRAND_CONFIG.name }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline}`,
+    description: BRAND_CONFIG.description,
+    images: ['/logo.png'],
+  },
   manifest: '/manifest.json',
   applicationName: BRAND_CONFIG.name,
   authors: [{ name: BRAND_CONFIG.organization.name, url: BRAND_CONFIG.organization.url }],
