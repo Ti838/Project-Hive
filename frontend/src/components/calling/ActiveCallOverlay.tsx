@@ -23,6 +23,7 @@ import { useCallTranslation } from '@/hooks/useCallTranslation';
 import { ParticipantTile } from './ParticipantTile';
 import { ScreenShareView } from './ScreenShareView';
 import { DeviceSettingsModal } from './DeviceSettingsModal';
+import { LiveCaptionBar } from './LiveCaptionBar';
 import { InCallWhiteboard } from '@/components/chat/InCallWhiteboard';
 import { cn } from '@/lib/utils';
 
@@ -261,6 +262,8 @@ export function ActiveCallOverlay({
           </div>
         )}
       </div>
+
+      {status === 'CONNECTED' && <LiveCaptionBar />}
 
       {/* ─── Floating Frosted-Glass Pill Control Dock ─────────────────────── */}
       <div className="fixed bottom-5 sm:bottom-6 inset-x-0 mx-auto w-fit z-40 px-3 sm:px-5 py-2 sm:py-2.5 surface-floating rounded-full border border-foreground/10 shadow-2xl flex items-center gap-2 sm:gap-3.5 backdrop-blur-2xl pb-[max(0.5rem,env(safe-area-inset-bottom,8px))]">

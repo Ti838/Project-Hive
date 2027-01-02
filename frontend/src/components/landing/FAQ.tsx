@@ -28,7 +28,7 @@ export function FAQ() {
     {
       category: 'Audio & Video',
       question: 'What makes LiveKit WebRTC calling superior to Discord or Zoom for team projects?',
-      answer: `Unlike generic conferencing apps, ${BRAND_CONFIG.name} integrates LiveKit SFU natively into your squad room. There are no external meeting links or expired invites. You get zero-latency 4K screen sharing with syntax-mode clarity, persistent spatial audio rooms, and automatic link to your project sprint board.`
+      answer: `Unlike generic conferencing apps, ${BRAND_CONFIG.name} integrates LiveKit SFU natively into your squad room. There are no external meeting links or expired invites. You get LiveKit WebRTC screen sharing, audio/video rooms, live Bangla/English caption translation powered by AI, and direct links to your project sprint board.`
     },
     {
       category: 'AI Assistant',
@@ -56,11 +56,11 @@ export function FAQ() {
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-semibold uppercase tracking-wider mb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-background text-muted-foreground text-xs font-medium mb-5">
             <HelpCircle className="w-3.5 h-3.5" />
             Everything You Need To Know
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground">
+          <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.035em] text-foreground">
             Frequently Asked Questions
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground">
@@ -77,8 +77,8 @@ export function FAQ() {
                 key={idx}
                 className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
                   isOpen
-                    ? 'border-primary/40 bg-card/80 shadow-sm'
-                    : 'border-border/70 bg-card/40 hover:border-border'
+                    ? 'border-foreground/30 bg-card'
+                    : 'border-border bg-background hover:border-foreground/20'
                 }`}
               >
                 <button
@@ -88,7 +88,7 @@ export function FAQ() {
                   aria-expanded={isOpen}
                 >
                   <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                       {faq.category}
                     </span>
                     <h3 className="text-base sm:text-lg font-bold text-foreground">
@@ -97,7 +97,7 @@ export function FAQ() {
                   </div>
                   <div
                     className={`w-8 h-8 rounded-full border border-border flex items-center justify-center shrink-0 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 bg-primary/10 text-primary border-primary/30' : 'text-muted-foreground'
+                      isOpen ? 'rotate-180 bg-foreground text-background border-foreground' : 'text-muted-foreground'
                     }`}
                   >
                     <ChevronDown className="w-4 h-4" />
