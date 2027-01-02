@@ -2,6 +2,7 @@
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { PwaRegister } from '@/components/layout/PwaRegister';
 import { BRAND_CONFIG } from '@/lib/brandConfig';
 
 const inter = Inter({
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${inter.variable} font-sans antialiased bg-background text-foreground selection:bg-primary/20`}>
         <ThemeProvider>
+          <PwaRegister />
           {children}
         </ThemeProvider>
       </body>
