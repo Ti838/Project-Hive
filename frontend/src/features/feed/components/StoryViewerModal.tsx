@@ -67,7 +67,7 @@ export function StoryViewerModal({
               </div>
               <button
                 onClick={onClose}
-                className="p-2 rounded-full bg-background/40 hover:bg-background/60 text-white transition-colors cursor-pointer"
+                className="p-2 rounded-full bg-black/40 hover:bg-black/60 text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -95,7 +95,7 @@ export function StoryViewerModal({
             </div>
 
             {activeStoryGroup.stories[activeStoryIdx]?.caption && (
-              <div className="absolute bottom-6 inset-x-4 z-30 p-3 bg-background/60 backdrop-blur-md rounded-xl text-white text-xs text-center">
+              <div className="absolute bottom-6 inset-x-4 z-30 p-3 bg-black/60 backdrop-blur-md rounded-xl text-white text-xs text-center">
                 {activeStoryGroup.stories[activeStoryIdx].caption}
               </div>
             )}

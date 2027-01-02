@@ -52,7 +52,7 @@ export function TeamHubCard({
           <div className="absolute inset-0 bg-linear-to-t from-card via-card/40 to-transparent" />
 
           <div className="absolute top-3 right-3 flex items-center gap-1.5">
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-background/50 text-white backdrop-blur-md border border-foreground/10 flex items-center gap-1">
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/50 text-white backdrop-blur-md border border-foreground/10 flex items-center gap-1">
               {team.is_private ? (
                 <>
                   <Lock className="w-3 h-3 text-amber-400" /> Private

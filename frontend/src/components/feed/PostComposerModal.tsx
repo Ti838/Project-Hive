@@ -361,7 +361,7 @@ export function PostComposerModal({
                       <button
                         type="button"
                         onClick={() => removeImage(idx)}
-                        className="absolute top-1 right-1 p-1 rounded-lg bg-background/70 text-white hover:bg-destructive tap-press transition-colors cursor-pointer"
+                        className="absolute top-1 right-1 p-1 rounded-lg bg-black/70 text-white hover:bg-destructive tap-press transition-colors cursor-pointer"
                         title="Remove image"
                       >
                         <X className="w-3 h-3" />

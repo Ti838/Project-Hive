@@ -77,7 +77,7 @@ export function JoinRequestModal({
 
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 p-2 rounded-full bg-background/40 hover:bg-background/60 text-foreground/80 hover:text-white transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-2 rounded-full bg-black/30 hover:bg-black/50 text-white hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

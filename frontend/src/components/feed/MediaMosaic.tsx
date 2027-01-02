@@ -57,7 +57,7 @@ export function MediaMosaic({ mediaUrls, className }: MediaMosaicProps) {
               loading="lazy"
               className="w-full max-h-[500px] object-cover transition-transform duration-300 group-hover:scale-[1.015]"
             />
-            <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity bg-background/60 p-2 rounded-xl text-white backdrop-blur-md">
+            <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 p-2 rounded-xl text-white backdrop-blur-md">
               <Maximize2 className="w-4 h-4" />
             </div>
           </div>
@@ -164,7 +164,7 @@ export function MediaMosaic({ mediaUrls, className }: MediaMosaicProps) {
                 loading="lazy"
                 className="w-full h-full object-cover brightness-50 transition-transform duration-300 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-background/50 backdrop-blur-xs flex items-center justify-center text-white font-black text-2xl tracking-tight">
+              <div className="absolute inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center text-white font-black text-2xl tracking-tight">
                 +{count - 3}
               </div>
             </div>

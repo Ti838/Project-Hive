@@ -8,6 +8,7 @@ import { displayName, getInitials, getAvatarColor } from '@/lib/utils';
 import { Sun, Moon, Monitor, Menu, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BrandLogo } from '@/components/brand';
+import { InstallAppButton } from '@/components/layout/InstallAppButton';
 
 const NAV_LINKS = [
   { label: 'Discover', href: '/teams' },
@@ -143,6 +144,7 @@ export function Navbar() {
             transition={{ duration: 1, delay: 0.4 }}
             className="hidden md:flex items-center gap-4 z-10"
           >
+            {mounted && <InstallAppButton />}
             {mounted && (
               <button
                 onClick={cycleTheme}

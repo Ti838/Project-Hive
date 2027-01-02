@@ -43,7 +43,7 @@ export function ScreenShareView({ sharer }: { sharer: ParticipantTrackItem }) {
       <video ref={setVideoRef} autoPlay playsInline className="w-full h-full object-contain" />
 
       {/* Presenter Banner */}
-      <div className="absolute top-3 left-3 flex items-center gap-2 bg-background/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-foreground/10 text-xs text-white">
+      <div className="absolute top-3 left-3 flex items-center gap-2 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-foreground/10 text-xs text-white">
         <Monitor className="w-3.5 h-3.5 text-primary" />
         <span className="font-semibold">{sharer.isLocal ? 'You are sharing your screen' : `${sharer.name}'s screen`}</span>
       </div>

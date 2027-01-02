@@ -202,7 +202,7 @@ export function ReactionDock({ currentReaction, onReact, className }: ReactionDo
 
                     {/* Floating pill tooltip */}
                     <div className="absolute -top-7 left-1/2 -translate-x-1/2 pointer-events-none opacity-0 group-hover/emoji:opacity-100 transition-all duration-150 z-20">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-background/90 text-white shadow-xl whitespace-nowrap block">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/90 text-white shadow-xl whitespace-nowrap block">
                         {item.label}
                       </span>
                     </div>

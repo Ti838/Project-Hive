@@ -346,7 +346,7 @@ export function ProfileView({ paramsId }: { paramsId?: string }) {
                   type="button"
                   onClick={() => avatarInputRef.current?.click()}
                   disabled={uploadingAvatar}
-                  className="absolute inset-0 rounded-3xl bg-background/50 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity backdrop-blur-xs cursor-pointer active:scale-95"
+                  className="absolute inset-0 rounded-3xl bg-black/50 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity backdrop-blur-xs cursor-pointer active:scale-95"
                   title="Upload Profile Picture"
                 >
                   {uploadingAvatar ? (
