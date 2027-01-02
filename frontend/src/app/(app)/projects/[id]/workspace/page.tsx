@@ -258,9 +258,9 @@ export default function ProjectWorkspacePage() {
         <Badge variant="amber">{overview?.project?.status}</Badge>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b border-border pb-3">
+      <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar gap-1.5 border-b border-border pb-3 -mx-1 px-1">
         {tabs.map(([k, label]) => (
-          <Button key={k} size="sm" variant={tab === k ? 'primary' : 'ghost'} onClick={() => setTab(k)}>{label}</Button>
+          <Button key={k} size="sm" variant={tab === k ? 'primary' : 'ghost'} onClick={() => setTab(k)} className="shrink-0">{label}</Button>
         ))}
       </div>
 

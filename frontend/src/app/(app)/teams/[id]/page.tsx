@@ -349,7 +349,7 @@ export default function TeamWorkspacePage() {
 
   if (!team) {
     return (
-      <div className="p-8 text-center max-w-md mx-auto space-y-4">
+      <div className="p-5 sm:p-8 text-center max-w-md mx-auto space-y-4">
         <AlertTriangle className="w-10 h-10 text-destructive mx-auto" />
         <h2 className="text-lg font-bold">Squad Not Found</h2>
         <p className="text-xs text-muted-foreground">This squad may have been disbanded or removed.</p>

@@ -129,7 +129,7 @@ export default function PeoplePage() {
             ))}
           </div>
         ) : people.length === 0 ? (
-          <div className="text-center py-20 bg-card/40 border border-dashed border-border/80 rounded-3xl p-8 space-y-4">
+          <div className="text-center py-20 bg-card/40 border border-dashed border-border/80 rounded-3xl p-5 sm:p-8 space-y-4">
             <Users className="w-12 h-12 text-muted-foreground/40 mx-auto" />
             <div className="space-y-1">
               <h3 className="font-bold text-base text-foreground">No students match your criteria</h3>

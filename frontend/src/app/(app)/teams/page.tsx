@@ -329,7 +329,7 @@ export default function TeamsHubPage() {
           ))}
         </div>
       ) : error ? (
-        <div className="text-center py-16 bg-rose-500/5 border border-rose-500/20 rounded-3xl p-8 space-y-3">
+        <div className="text-center py-16 bg-rose-500/5 border border-rose-500/20 rounded-3xl p-5 sm:p-8 space-y-3">
           <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
           <h3 className="font-bold text-foreground text-base">{error}</h3>
           <button
@@ -340,7 +340,7 @@ export default function TeamsHubPage() {
           </button>
         </div>
       ) : filteredList.length === 0 ? (
-        <div className="text-center py-20 bg-card/40 border border-dashed border-border/80 rounded-3xl p-8 space-y-4">
+        <div className="text-center py-20 bg-card/40 border border-dashed border-border/80 rounded-3xl p-5 sm:p-8 space-y-4">
           <Layers className="w-12 h-12 text-muted-foreground/40 mx-auto" />
           <div className="space-y-1">
             <h3 className="font-bold text-base text-foreground">

@@ -25,7 +25,7 @@ function ConfirmInner() {
   }, [token]);
 
   return (
-    <div className="max-w-md mx-auto mt-16 rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+    <div className="max-w-md mx-auto mt-16 rounded-2xl border border-border bg-card p-5 sm:p-8 text-center space-y-4">
       {status === 'loading' && <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />}
       {status === 'ok' && <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />}
       {status === 'error' && <AlertCircle className="w-10 h-10 text-destructive mx-auto" />}
